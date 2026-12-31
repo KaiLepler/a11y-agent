@@ -1,0 +1,93 @@
+stages:
+  - build
+  - test
+  - compliance
+
+variables:
+  A11Y_REPORT_FORMAT: "INT" # Options: INT | EU | US | APAC
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm"
+
+wcag22-a11y-gate:
+  stage: compliance
+  # Match the image tag to your @playwright/test version in package.json
+  image: mcr.microsoft.com/playwright:v1.50.0-noble
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci
+    - npm run build
+    - mkdir -p reports
+    # Run Playwright WCAG 2.2 AA audit + report generator without aborting before artifact upload
+    - |
+      set +e
+      npm run a11y:audit
+      AUDIT_EXIT=$?
+      set -e
+    # Enforce gate on Critical/Serious findings in SARIF output and A11Y-TODO.md
+    - |
+      node -e '
+        const fs = require("fs");
+
+        let sarifBlockers = [];
+        if (fs.existsSync("reports/a11y-results.sarif")) {
+          const sarif = JSON.parse(fs.readFileSync("reports/a11y-results.sarif", "utf8"));
+          for (const run of sarif.runs || []) {
+            for (const res of run.results || []) {
+              // Critical and Serious axe-core findings map to SARIF level "error"
+              if (res.level === "error") {
+                sarifBlockers.push(`${res.ruleId}: ${res.message?.text || "WCAG 2.2 AA violation"}`);
+              }
+            }
+          }
+        } else {
+          console.error("ERROR: Missing reports/a11y-results.sarif — Playwright audit failed before generating SARIF output.");
+          process.exit(1);
+        }
+
+        let todoBlockers = [];
+        if (fs.existsSync("A11Y-TODO.md")) {
+          const lines = fs.readFileSync("A11Y-TODO.md", "utf8").split(/\r?\n/);
+          let activeSeverity = null;
+          for (const line of lines) {
+            if (/^###\s+(Critical|Serious)\b/i.test(line)) {
+              activeSeverity = line.replace(/^###\s+/, "").trim();
+            } else if (/^###\s+/.test(line) || /^##\s+/.test(line)) {
+              activeSeverity = null;
+            } else if (activeSeverity && /^\s*-\s*\[\s*\]/.test(line)) {
+              todoBlockers.push(`[${activeSeverity}] ${line.trim()}`);
+            }
+          }
+        }
+
+        console.log(`Playwright SARIF Critical/Serious findings: ${sarifBlockers.length}`);
+        sarifBlockers.forEach(b => console.error(`  [Playwright] ${b}`));
+
+        console.log(`A11Y-TODO.md open Critical/Serious items: ${todoBlockers.length}`);
+        todoBlockers.forEach(b => console.error(`  [Static Backlog] ${b}`));
+
+        if (sarifBlockers.length > 0 || todoBlockers.length > 0) {
+          console.error("\nAccessibility Gate FAILED: Resolve all Critical and Serious findings before merging.");
+          process.exit(1);
+        }
+
+        console.log("\nAccessibility Gate PASSED: 0 Critical or Serious findings open.");
+      '
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - reports/
+      - A11Y-TODO.md
+    reports:
+      # Native GitLab Merge Request Accessibility diff widget
+      accessibility: reports/gl-accessibility.json
+      # Native GitLab Merge Request Test Summary tab
+      junit: reports/a11y-junit.xml

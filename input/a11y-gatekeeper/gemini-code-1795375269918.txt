@@ -1,0 +1,20 @@
+.
+├── .gitlab-ci.yml                                      # Runs wcag22-a11y-gate on Merge Requests
+├── A11Y-TODO.md                                        # Deterministic static + dynamic blocker backlog
+├── .github/
+│   ├── agents/
+│   │   └── a11y-gatekeeper.agent.md                    # Orchestrates Stage 1 (static) -> Stage 2 (dynamic + AI)
+│   └── skills/
+│       ├── a11y-branch-static-review/SKILL.md          # Diff-scoped static review -> A11Y-TODO.md
+│       └── a11y-wcag22-playwright-audit/SKILL.md       # Playwright Assessment + Reports + Azure OpenAI Critic
+├── tests/a11y/
+│   ├── types.ts                                        # Shared Assessment, Finding ID, and W3C EARL types
+│   ├── wcag22.spec.ts                                  # Main Playwright test runner
+│   ├── extractors/accessibility-insights.ts            # Tab Stops, Landmarks, Headings, Images, Forms, AOM
+│   ├── checks/wcag22-behavioral.ts                     # 2.4.11, 2.4.7, 2.5.8, 1.4.12, 1.4.10 assertions
+│   └── reporters/earl-sarif-writer.ts                  # Emits EARL JSON-LD, Instances JSON, and SARIF v2.1.0
+├── scripts/
+│   ├── generate-a11y-reports.mjs                       # Emits VPAT 2.5Rev INT, EU Statement, GitLab JSON, JUnit
+│   ├── ai-a11y-critic.ts                               # Azure OpenAI SDK multimodal/semantic pre-assessment
+│   └── post-gitlab-mr-summary.mjs                      # Upserts combined summary comment on GitLab MRs
+└── reports/                                            # Generated CI artifacts (gitignored)

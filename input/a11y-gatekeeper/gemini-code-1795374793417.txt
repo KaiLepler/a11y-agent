@@ -1,0 +1,9 @@
+tests/a11y/
+├── types.ts
+├── extractors/
+│   └── accessibility-insights.ts
+├── checks/
+│   └── wcag22-behavioral.ts
+├── reporters/
+│   └── earl-sarif-writer.ts
+└── wcag22.spec.ts
