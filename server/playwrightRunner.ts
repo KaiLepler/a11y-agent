@@ -5,6 +5,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import type {
   AuditFinding,
   BehavioralCheckResult,
+  ChecklistOutcome,
   FormControlInstance,
   HeaderCheckItem,
   HeadingInstance,
@@ -148,8 +149,12 @@ export interface PlaywrightScanPayload {
   inventory: PageInventory;
   passedCriteria: string[];
   inapplicableCriteria: string[];
+  criteriaNotes: Record<string, string>;
   behavioralChecks: Record<string, BehavioralCheckResult>;
   keyboardChecks: Record<string, KeyboardCheckRecord>;
+  checklistOutcomes: Record<string, ChecklistOutcome>;
+  checklistNotes: Record<string, string>;
+  checklistSources: Record<string, 'playwright' | 'manual'>;
 }
 
 async function runChecksOnLoadedPage(
@@ -200,7 +205,34 @@ async function runChecksOnLoadedPage(
     }
   }
 
-  // Track axe-core verified pass / inapplicable criteria
+  // Track axe-core verified pass / inapplicable criteria conservatively.
+  // Never let a single axe rule passing/not-matching falsely certify qualitative or
+  // JS-dependent criteria (e.g., 1.4.1 link-in-text-block ≠ all color use, or
+  // meta-refresh/marquee/valid-lang not matching ≠ no timers/animations/foreign phrases).
+  const NEVER_AUTO_PASS_FROM_AXE = new Set(['1.4.1']);
+  const NEVER_AUTO_NA_FROM_AXE = new Set([
+    '2.1.1',
+    '2.2.1',
+    '2.2.2',
+    '3.1.2',
+    // Owned explicitly by Playwright applicabilityProbe below
+    '1.2.1',
+    '1.2.2',
+    '1.2.3',
+    '1.2.4',
+    '1.2.5',
+    '1.3.5',
+    '1.4.2',
+    '2.5.3',
+    '2.5.7',
+    '3.3.1',
+    '3.3.2',
+    '3.3.3',
+    '3.3.4',
+    '3.3.7',
+    '3.3.8'
+  ]);
+
   const failedScSet = new Set(
     findings.map((f) => f.wcagCriterion).filter((sc): sc is string => Boolean(sc))
   );
@@ -209,11 +241,15 @@ async function runChecksOnLoadedPage(
 
   for (const p of axeResults.passes) {
     const sc = extractWcagScFromAxeTags(p.tags);
-    if (sc && !failedScSet.has(sc)) axePassedSc.add(sc);
+    if (sc && !failedScSet.has(sc) && !NEVER_AUTO_PASS_FROM_AXE.has(sc)) {
+      axePassedSc.add(sc);
+    }
   }
   for (const i of axeResults.inapplicable) {
     const sc = extractWcagScFromAxeTags(i.tags);
-    if (sc && !failedScSet.has(sc) && !axePassedSc.has(sc)) axeInapplicableSc.add(sc);
+    if (sc && !failedScSet.has(sc) && !axePassedSc.has(sc) && !NEVER_AUTO_NA_FROM_AXE.has(sc)) {
+      axeInapplicableSc.add(sc);
+    }
   }
 
   // 2. Capture Accessibility Object Model (ARIA Snapshot)
@@ -1012,6 +1048,523 @@ async function runChecksOnLoadedPage(
     }
   };
 
+  // 9. Extra deterministic conformity-checklist probes (testID-025, 011, 072, 065, 037, 050, 063, 071 hint, 034 hint)
+  const extraProbe = await page.evaluate<{
+    colorPairIssues: Array<{ selector: string; reason: string }>;
+    labelInNameIssues: Array<{ selector: string; visible: string; label: string }>;
+    newWindowIssues: Array<{ selector: string; text: string }>;
+    iframeIssues: string[];
+    clickableNonInteractive: string[];
+    orientationLocked: boolean;
+    autoplayMediaCount: number;
+    downloadLinksWithoutType: Array<{ text: string; href: string }>;
+    liveRegionCount: number;
+    tableCount: number;
+    radioCheckboxGroupCount: number;
+    fieldsetCount: number;
+  }>(`(() => {
+    const getSel = (el) => {
+      if (el.id) return '#' + CSS.escape(el.id);
+      const cls = el.className && typeof el.className === 'string'
+        ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
+        : '';
+      return el.tagName.toLowerCase() + cls;
+    };
+
+    // testID-025: Authored CSS color vs background-color / background-image pairing
+    const colorPairIssues = [];
+    const checkedRules = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      if (!rules) continue;
+      for (const rule of Array.from(rules)) {
+        if (!rule.style || !rule.selectorText) continue;
+        const hasColor = Boolean(rule.style.getPropertyValue('color'));
+        const hasBgColor = Boolean(rule.style.getPropertyValue('background-color'));
+        const hasBgImage = Boolean(rule.style.getPropertyValue('background-image'));
+        if (hasColor || hasBgColor || hasBgImage) {
+          checkedRules.push({ sel: rule.selectorText, hasColor, hasBgColor, hasBgImage });
+        }
+      }
+    }
+    const bgDeclSelectors = checkedRules.filter((r) => r.hasBgColor).map((r) => r.sel);
+    const hasRootBg = (() => {
+      const htmlBg = window.getComputedStyle(document.documentElement).backgroundColor;
+      const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+      return (
+        (htmlBg && htmlBg !== 'rgba(0, 0, 0, 0)' && htmlBg !== 'transparent') ||
+        (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent') ||
+        bgDeclSelectors.some((s) => s === 'html' || s === 'body' || s === ':root')
+      );
+    })();
+    for (const r of checkedRules) {
+      if (r.hasBgImage && !r.hasBgColor) {
+        colorPairIssues.push({
+          selector: r.sel.slice(0, 80),
+          reason: 'Sets background-image without a fallback background-color'
+        });
+      } else if (r.hasColor && !r.hasBgColor && !hasRootBg) {
+        colorPairIssues.push({
+          selector: r.sel.slice(0, 80),
+          reason: 'Sets CSS color without a background-color on the rule or document root'
+        });
+      }
+      if (colorPairIssues.length >= 8) break;
+    }
+    // Also inspect inline style attributes
+    for (const el of Array.from(document.querySelectorAll('[style]'))) {
+      const s = el.getAttribute('style') || '';
+      const hasColor = /(?:^|;)\\s*color\\s*:/i.test(s);
+      const hasBgColor = /background-color\\s*:/i.test(s) || /background\\s*:\\s*(?:#|rgb|hsl|[a-z]+)/i.test(s);
+      const hasBgImage = /background-image\\s*:/i.test(s);
+      if (hasBgImage && !hasBgColor) {
+        colorPairIssues.push({ selector: getSel(el), reason: 'Inline background-image lacks background-color' });
+      } else if (hasColor && !hasBgColor && !hasRootBg) {
+        colorPairIssues.push({ selector: getSel(el), reason: 'Inline color lacks background-color fallback' });
+      }
+      if (colorPairIssues.length >= 10) break;
+    }
+
+    // testID-011: Label in Name (WCAG 2.5.3)
+    const labelInNameIssues = [];
+    for (const el of Array.from(document.querySelectorAll('a[href], button, [role="button"], [role="link"]'))) {
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      const ariaLabel = (el.getAttribute('aria-label') || '').trim();
+      if (!ariaLabel) continue;
+      const visible = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+      if (!visible || visible.length < 2) continue;
+      if (!ariaLabel.toLowerCase().includes(visible.toLowerCase())) {
+        labelInNameIssues.push({
+          selector: getSel(el),
+          visible: visible.slice(0, 60),
+          label: ariaLabel.slice(0, 60)
+        });
+      }
+      if (labelInNameIssues.length >= 8) break;
+    }
+
+    // testID-072: Links opening in a new window/tab without warning
+    const newWindowIssues = [];
+    for (const a of Array.from(document.querySelectorAll('a[target="_blank"]'))) {
+      const combined = (
+        (a.textContent || '') + ' ' + (a.getAttribute('aria-label') || '') + ' ' + (a.getAttribute('title') || '')
+      ).toLowerCase();
+      if (!/(new tab|new window|external|opens in|tab\\b|window\\b|nouvel onglet|neues fenster|neuer tab)/i.test(combined)) {
+        newWindowIssues.push({
+          selector: getSel(a),
+          text: (a.textContent || a.getAttribute('aria-label') || a.getAttribute('href') || '').trim().slice(0, 60)
+        });
+      }
+    }
+
+    // testID-065: iframe missing title
+    const iframeIssues = Array.from(document.querySelectorAll('iframe'))
+      .filter((f) => !(f.getAttribute('title') || '').trim())
+      .map((f) => getSel(f));
+
+    // testID-037: non-interactive clickable elements lacking keyboard access
+    const clickableNonInteractive = Array.from(document.querySelectorAll('div[onclick], span[onclick], li[onclick], p[onclick]'))
+      .filter((el) => {
+        const hasRole = el.hasAttribute('role');
+        const hasTab = el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1';
+        return !(hasRole && hasTab);
+      })
+      .map((el) => getSel(el))
+      .slice(0, 10);
+
+    // testID-050: CSS orientation lock
+    let orientationLocked = false;
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      if (!rules) continue;
+      for (const rule of Array.from(rules)) {
+        const text = (rule.cssText || '').toLowerCase();
+        if (text.includes('orientation:') && (text.includes('display: none') || text.includes('visibility: hidden') || text.includes('rotate('))) {
+          orientationLocked = true;
+          break;
+        }
+      }
+      if (orientationLocked) break;
+    }
+
+    // testID-063: autoplay media without controls / muted
+    const autoplayMediaCount = Array.from(document.querySelectorAll('audio[autoplay], video[autoplay]'))
+      .filter((m) => !m.hasAttribute('controls') && !m.hasAttribute('muted'))
+      .length;
+
+    // testID-071 hint: download links missing file format text
+    const downloadLinksWithoutType = [];
+    for (const a of Array.from(document.querySelectorAll('a[href]'))) {
+      const href = a.getAttribute('href') || '';
+      const extMatch = /\\.(pdf|docx?|xlsx?|pptx?|zip|mp3|mp4|csv)(?:[?#]|$)/i.exec(href);
+      if (!extMatch && !a.hasAttribute('download')) continue;
+      const label = ((a.textContent || '') + ' ' + (a.getAttribute('aria-label') || '')).toLowerCase();
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'download';
+      if (!label.includes(ext) && !/\\b(pdf|doc|xls|ppt|zip|mp3|mp4|csv|download)\\b/i.test(label)) {
+        downloadLinksWithoutType.push({
+          text: (a.textContent || '').trim().slice(0, 60) || '(unnamed link)',
+          href: href.slice(0, 80)
+        });
+      }
+    }
+
+    return {
+      colorPairIssues,
+      labelInNameIssues,
+      newWindowIssues,
+      iframeIssues,
+      clickableNonInteractive,
+      orientationLocked,
+      autoplayMediaCount,
+      downloadLinksWithoutType,
+      liveRegionCount: document.querySelectorAll('[aria-live], [role="status"], [role="alert"]').length,
+      tableCount: document.querySelectorAll('table').length,
+      radioCheckboxGroupCount: document.querySelectorAll('input[type="radio"], input[type="checkbox"]').length,
+      fieldsetCount: document.querySelectorAll('fieldset').length
+    };
+  })()`);
+
+  for (const issue of extraProbe.colorPairIssues.slice(0, 5)) {
+    findings.push({
+      id: formatFindingId('1.4.3', 'ACT-NA', 'css-color-bg-pair'),
+      wcagCriterion: '1.4.3',
+      actRuleId: 'ACT-NA',
+      ruleSlug: 'css-color-bg-pair',
+      pillar: 'accessibility',
+      severity: 'moderate',
+      title: 'CSS color or background-image missing background-color pairing',
+      description: `${issue.reason} on ${issue.selector}.`,
+      selector: issue.selector,
+      snippet: issue.reason,
+      remediation:
+        'Define an explicit fallback background-color whenever setting CSS color or background-image so high-contrast overrides remain readable.',
+      source: 'playwright-behavioral'
+    });
+  }
+
+  for (const issue of extraProbe.labelInNameIssues) {
+    findings.push({
+      id: formatFindingId('2.5.3', '2ee8b8', 'label-in-name'),
+      wcagCriterion: '2.5.3',
+      actRuleId: '2ee8b8',
+      ruleSlug: 'label-in-name',
+      pillar: 'accessibility',
+      severity: 'serious',
+      title: 'Accessible name omits visible label text',
+      description: `Control shows "${issue.visible}" but aria-label is "${issue.label}".`,
+      selector: issue.selector,
+      snippet: `visible="${issue.visible}" vs aria-label="${issue.label}"`,
+      remediation: 'Start or include the visible text verbatim inside aria-label so voice-control users can target it.',
+      source: 'playwright-behavioral'
+    });
+  }
+
+  for (const issue of extraProbe.newWindowIssues.slice(0, 8)) {
+    findings.push({
+      id: formatFindingId(null, 'ACT-NA', 'new-window-no-warning'),
+      wcagCriterion: null,
+      actRuleId: 'ACT-NA',
+      ruleSlug: 'new-window-no-warning',
+      pillar: 'best-practices',
+      severity: 'minor',
+      title: 'Link opens in a new tab without notifying users',
+      description: `Link "${issue.text}" uses target="_blank" without indicating it opens in a new tab or window.`,
+      selector: issue.selector,
+      snippet: issue.text,
+      remediation: 'Append "(opens in new tab)" visually or via visually hidden text/aria-label.',
+      source: 'playwright-behavioral'
+    });
+  }
+
+  for (const selector of extraProbe.clickableNonInteractive) {
+    findings.push({
+      id: formatFindingId('2.1.1', 'ACT-NA', 'clickable-non-interactive'),
+      wcagCriterion: '2.1.1',
+      actRuleId: 'ACT-NA',
+      ruleSlug: 'clickable-non-interactive',
+      pillar: 'accessibility',
+      severity: 'serious',
+      title: 'Clickable non-interactive element lacks keyboard role/tabindex',
+      description: `Element ${selector} attaches an inline onclick handler without both a semantic ARIA role and a non-negative tabindex.`,
+      selector,
+      snippet: `${selector} (onclick without role/tabindex)`,
+      remediation: 'Replace with a native <button> or <a>, or add role="button", tabindex="0", and Enter/Space keyboard handlers.',
+      source: 'playwright-behavioral'
+    });
+  }
+
+  // Auto-populate conformity checklist outcomes & concise evidence notes
+  const checklistOutcomes: Record<string, ChecklistOutcome> = {};
+  const checklistNotes: Record<string, string> = {};
+  const checklistSources: Record<string, 'playwright' | 'manual'> = {};
+
+  const setAutoCheck = (id: string, status: ChecklistOutcome, note: string) => {
+    checklistOutcomes[id] = status;
+    checklistNotes[id] = note;
+    checklistSources[id] = 'playwright';
+  };
+  const setHintOnly = (id: string, note: string) => {
+    checklistNotes[id] = note;
+  };
+
+  const hasViolation = (slugPattern: RegExp) =>
+    findings.some((f) => slugPattern.test(f.ruleSlug));
+
+  // Form
+  const unlabeledForms = domData.formControls.filter((c) => !c.label.trim());
+  setAutoCheck(
+    'testID-001',
+    domData.formControls.length === 0 ? 'na' : unlabeledForms.length === 0 ? 'pass' : 'fail',
+    domData.formControls.length === 0
+      ? 'No visible form inputs found on this page.'
+      : unlabeledForms.length === 0
+        ? `All ${domData.formControls.length} visible form control(s) have a label.`
+        : `${unlabeledForms.length} of ${domData.formControls.length} control(s) lacked a visible/programmatic label.`
+  );
+  setAutoCheck(
+    'testID-067',
+    domData.formControls.length === 0 ? 'na' : hasViolation(/^label$|form-label|select-name|aria-input-field-name/) || unlabeledForms.length > 0 ? 'fail' : 'pass',
+    domData.formControls.length === 0
+      ? 'No form controls detected.'
+      : unlabeledForms.length > 0 || hasViolation(/^label$|form-label|select-name/)
+        ? 'One or more form controls lacked an accessible name.'
+        : 'All visible form controls expose an accessible name.'
+  );
+  const missingAc = domData.formControls.filter(
+    (c) =>
+      !c.autocomplete &&
+      /email|tel|password|name|address|zip|postal|city|country/i.test(`${c.type} ${c.name} ${c.label}`)
+  );
+  setAutoCheck(
+    'testID-012',
+    domData.formControls.length === 0 ? 'na' : missingAc.length === 0 && !hasViolation(/autocomplete-valid/) ? 'pass' : 'fail',
+    missingAc.length > 0
+      ? `${missingAc.length} personal-data field(s) missing autocomplete token.`
+      : 'Checked personal-data inputs for autocomplete attributes.'
+  );
+  setHintOnly(
+    'testID-003',
+    extraProbe.radioCheckboxGroupCount > 0
+      ? `Playwright detected ${extraProbe.radioCheckboxGroupCount} radio/checkbox input(s) and ${extraProbe.fieldsetCount} <fieldset> element(s). Confirm logical grouping.`
+      : 'No radio/checkbox groups detected on this page.'
+  );
+  const requiredCount = domData.formControls.filter((c) => c.required).length;
+  setHintOnly(
+    'testID-004',
+    requiredCount > 0
+      ? `Playwright detected ${requiredCount} required/aria-required field(s). Confirm visual required indicator.`
+      : 'No required attributes detected.'
+  );
+
+  // Textual Content
+  const skippedHeadings = domData.headings.filter((h) => h.isSkippedLevel);
+  const emptyHeadings = domData.headings.filter((h) => h.isEmpty);
+  setAutoCheck(
+    'testID-010',
+    domData.headings.length === 0 ? 'fail' : skippedHeadings.length === 0 && emptyHeadings.length === 0 ? 'pass' : 'fail',
+    domData.headings.length === 0
+      ? 'No heading elements found on the page.'
+      : `${domData.headings.length} heading(s) found (${skippedHeadings.length} skipped level, ${emptyHeadings.length} empty).`
+  );
+  setAutoCheck(
+    'testID-084',
+    domData.headings.length > 0 ? 'pass' : 'fail',
+    domData.headings.length > 0
+      ? `Found ${domData.headings.length} heading element(s) structuring the page.`
+      : 'No heading elements found.'
+  );
+  setAutoCheck(
+    'testID-021',
+    domData.lang && !hasViolation(/html-has-lang|html-lang-valid/) ? 'pass' : 'fail',
+    domData.lang ? `Root <html lang="${domData.lang}"> verified.` : 'Missing root <html lang> attribute.'
+  );
+  setAutoCheck(
+    'testID-023',
+    extraProbe.tableCount === 0 ? 'na' : hasViolation(/td-headers-attr|th-has-data-cells|table-fake-caption|scope-attr-valid/) ? 'fail' : 'pass',
+    extraProbe.tableCount === 0 ? 'No <table> elements on this page.' : `Checked ${extraProbe.tableCount} table(s) via axe-core.`
+  );
+  setAutoCheck(
+    'testID-064',
+    hasViolation(/duplicate-id/) ? 'fail' : 'pass',
+    'No duplicate active ID errors detected (note: 4.1.1 Parsing is obsolete in WCAG 2.2).'
+  );
+  setAutoCheck(
+    'testID-068',
+    domData.hasMainLandmark ? 'pass' : 'fail',
+    `Detected ${domData.landmarks.length} landmark(s); <main> is ${domData.hasMainLandmark ? 'present' : 'missing'}.`
+  );
+  setHintOnly(
+    'testID-017',
+    domData.title ? `Playwright read <title>${domData.title}</title>. Confirm wording clearly describes the page.` : 'Playwright detected an empty or missing <title>.'
+  );
+
+  // Non-text Content
+  setAutoCheck(
+    'testID-065',
+    extraProbe.iframeIssues.length === 0 ? (await page.locator('iframe').count()) === 0 ? 'na' : 'pass' : 'fail',
+    extraProbe.iframeIssues.length === 0
+      ? 'No untitled <iframe> elements found.'
+      : `${extraProbe.iframeIssues.length} <iframe> element(s) missing title attribute.`
+  );
+  const missingAlt = domData.images.filter((i) => i.issue);
+  setHintOnly(
+    'testID-013',
+    domData.images.length === 0
+      ? 'No <img> elements found.'
+      : missingAlt.length > 0
+        ? `Playwright found ${missingAlt.length} of ${domData.images.length} image(s) missing alt.`
+        : `All ${domData.images.length} image(s) include alt; confirm descriptions are meaningful.`
+  );
+
+  // Colors and contrasts (testID-024 & testID-025!)
+  const contrastFails = findings.filter((f) => f.ruleSlug === 'color-contrast');
+  setAutoCheck(
+    'testID-024',
+    contrastFails.length === 0 ? 'pass' : 'fail',
+    contrastFails.length === 0
+      ? 'axe-core measured rendered text contrast with 0 violations on sampled elements.'
+      : `axe-core found ${contrastFails.length} text contrast violation(s) below WCAG 1.4.3 thresholds.`
+  );
+  setAutoCheck(
+    'testID-025',
+    extraProbe.colorPairIssues.length === 0 ? 'pass' : 'fail',
+    extraProbe.colorPairIssues.length === 0
+      ? 'All inspected CSS color and background-image rules have background-color coverage.'
+      : `Found ${extraProbe.colorPairIssues.length} CSS rule(s) missing background-color pairing (${extraProbe.colorPairIssues[0].selector}).`
+  );
+
+  // Common navigation
+  setAutoCheck(
+    'testID-011',
+    extraProbe.labelInNameIssues.length === 0 ? 'pass' : 'fail',
+    extraProbe.labelInNameIssues.length === 0
+      ? 'All checked buttons and links include their visible label text inside aria-label.'
+      : `${extraProbe.labelInNameIssues.length} control(s) have aria-label text omitting their visible label.`
+  );
+  setAutoCheck(
+    'testID-029',
+    domData.hasSkipLink || domData.hasMainLandmark ? 'pass' : 'fail',
+    domData.hasSkipLink
+      ? 'Skip-to-content mechanism detected.'
+      : domData.hasMainLandmark
+        ? '<main> landmark present, but no skip link detected.'
+        : 'Neither skip link nor <main> landmark detected.'
+  );
+  setAutoCheck(
+    'testID-072',
+    extraProbe.newWindowIssues.length === 0 ? 'pass' : 'fail',
+    extraProbe.newWindowIssues.length === 0
+      ? 'All target="_blank" links notify users (or no new-tab links present).'
+      : `${extraProbe.newWindowIssues.length} target="_blank" link(s) did not warn users of opening in a new tab.`
+  );
+  setAutoCheck(
+    'testID-073',
+    domData.hasMainLandmark && domData.landmarks.length >= 2 ? 'pass' : 'fail',
+    `Found ${domData.landmarks.length} landmark region(s).`
+  );
+  setAutoCheck(
+    'testID-074',
+    behavioralChecks['kb-skip-link'].status,
+    behavioralChecks['kb-skip-link'].summary
+  );
+  setHintOnly(
+    'testID-071',
+    extraProbe.downloadLinksWithoutType.length > 0
+      ? `Playwright flagged ${extraProbe.downloadLinksWithoutType.length} download link(s) missing file type (e.g., "${extraProbe.downloadLinksWithoutType[0].text}"). Confirm wording & file size.`
+      : 'No ambiguous document download links detected by file extension. Confirm wording if downloads are dynamically generated.'
+  );
+  setHintOnly(
+    'testID-034',
+    `Playwright detected ${extraProbe.liveRegionCount} live-region element(s) ([aria-live], role="status", role="alert"). Confirm async announcements with a screen reader.`
+  );
+  const emptyGenericLinks = domData.links.filter((l) => l.issue);
+  setHintOnly(
+    'testID-028',
+    emptyGenericLinks.length > 0
+      ? `Playwright flagged ${emptyGenericLinks.length} empty/generic link label(s). Confirm clarity in context.`
+      : `All ${domData.links.length} visible links have non-generic text; confirm contextual clarity.`
+  );
+
+  // Keyboard navigation
+  setAutoCheck(
+    'testID-037',
+    extraProbe.clickableNonInteractive.length === 0 ? 'pass' : 'fail',
+    extraProbe.clickableNonInteractive.length === 0
+      ? 'No clickable non-interactive <div>/<span>/<p>/<li> elements missing keyboard role/tabindex.'
+      : `${extraProbe.clickableNonInteractive.length} clickable non-interactive element(s) lack keyboard role/tabindex.`
+  );
+  setAutoCheck(
+    'testID-038',
+    behavioralChecks['kb-no-trap'].status,
+    behavioralChecks['kb-no-trap'].summary
+  );
+  setAutoCheck(
+    'testID-041',
+    behavioralChecks['kb-focus-visible'].status,
+    behavioralChecks['kb-focus-visible'].summary
+  );
+
+  // Layout
+  setAutoCheck(
+    'testID-042',
+    behavioralChecks['kb-zoom-200'].status,
+    behavioralChecks['kb-zoom-200'].summary
+  );
+  setAutoCheck(
+    'testID-043',
+    behavioralChecks['kb-reflow-320'].status,
+    behavioralChecks['kb-reflow-320'].summary
+  );
+  setAutoCheck(
+    'testID-044',
+    behavioralChecks['kb-text-spacing'].status,
+    behavioralChecks['kb-text-spacing'].summary
+  );
+  setAutoCheck(
+    'testID-076',
+    behavioralChecks['kb-target-size'].status,
+    `${behavioralChecks['kb-target-size'].summary} (Tested at WCAG 2.2 AA 24×24px minimum.)`
+  );
+
+  // Touch & interactions
+  setAutoCheck(
+    'testID-050',
+    extraProbe.orientationLocked ? 'fail' : 'pass',
+    extraProbe.orientationLocked
+      ? 'Detected CSS @media (orientation: ...) rule hiding or rotating content.'
+      : 'No forced CSS orientation lock detected.'
+  );
+
+  // Multimedia
+  setAutoCheck(
+    'testID-063',
+    extraProbe.autoplayMediaCount === 0 ? 'na' : 'fail',
+    extraProbe.autoplayMediaCount === 0
+      ? 'No unmuted autoplay audio/video lacking controls detected.'
+      : `${extraProbe.autoplayMediaCount} autoplay media element(s) lacked controls/muted.`
+  );
+
+  // Assistive technology
+  const ariaViolations = findings.filter((f) => /^aria-/.test(f.ruleSlug));
+  setAutoCheck(
+    'testID-066',
+    ariaViolations.length === 0 ? 'pass' : 'fail',
+    ariaViolations.length === 0
+      ? 'axe-core reported 0 ARIA role/name/state compatibility violations.'
+      : `axe-core reported ${ariaViolations.length} ARIA compatibility violation(s).`
+  );
+
   // Auto-fill keyboard checks (explicitly tagged as source: 'playwright')
   // Intentionally leaves 'kb-tab-order' (logical visual sequence judgment) and 'kb-sr-announce' (screen reader) PENDING for human verification!
   const keyboardChecks: Record<string, KeyboardCheckRecord> = {};
@@ -1023,28 +1576,204 @@ async function runChecksOnLoadedPage(
     };
   }
 
-  // Merge behavioral pass criteria with axe-core pass criteria
+  // 10. WCAG 2.2 AA Matrix applicability probe (media, forms, auth, drag-and-drop, meta refresh)
+  const applicabilityProbe = await page.evaluate<{
+    audioCount: number;
+    videoCount: number;
+    mediaEmbedCount: number;
+    passwordCount: number;
+    authFormDetected: boolean;
+    draggableCount: number;
+    metaRefreshFound: boolean;
+    ariaLabelCount: number;
+    personalInputCount: number;
+    emptyHeadingCount: number;
+    emptyLabelCount: number;
+  }>(`(() => {
+    const mediaIframeRe = /(youtube\\.com|youtu\\.be|vimeo\\.com|dailymotion\\.com|wistia\\.com|loom\\.com|soundcloud\\.com|spotify\\.com|twitch\\.tv|brightcove|panopto|embed.*video|player)/i;
+    const iframes = Array.from(document.querySelectorAll('iframe'));
+    const mediaEmbedCount =
+      iframes.filter((f) => mediaIframeRe.test(f.getAttribute('src') || '')).length +
+      document.querySelectorAll('object, embed').length;
+
+    const passwordCount = document.querySelectorAll('input[type="password"]').length;
+    const authFormDetected =
+      passwordCount > 0 ||
+      Boolean(document.querySelector('input[autocomplete="one-time-code"], input[autocomplete="current-password"]')) ||
+      Array.from(document.querySelectorAll('form')).some((f) =>
+        /(login|log-in|signin|sign-in|auth|sso)/i.test(f.getAttribute('action') || '')
+      );
+
+    const draggableCount = document.querySelectorAll(
+      '[draggable="true"], [aria-grabbed], [ondragstart], [ondrop]'
+    ).length;
+
+    const metaRefreshFound = Array.from(document.querySelectorAll('meta[http-equiv]')).some(
+      (m) => (m.getAttribute('http-equiv') || '').toLowerCase() === 'refresh'
+    );
+
+    const personalInputCount = Array.from(
+      document.querySelectorAll('input:not([type="hidden"]), select, textarea')
+    ).filter((el) => {
+      const hint = [
+        el.getAttribute('type') || '',
+        el.getAttribute('name') || '',
+        el.getAttribute('id') || '',
+        el.getAttribute('autocomplete') || ''
+      ].join(' ');
+      return /(email|tel|password|given-name|family-name|fname|lname|address|postal|zip|city|country|bday)/i.test(hint);
+    }).length;
+
+    const emptyHeadingCount = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).filter(
+      (h) => !(h.textContent || '').trim()
+    ).length;
+
+    const emptyLabelCount = Array.from(document.querySelectorAll('label')).filter(
+      (l) => !(l.textContent || '').trim()
+    ).length;
+
+    return {
+      audioCount: document.querySelectorAll('audio').length,
+      videoCount: document.querySelectorAll('video').length,
+      mediaEmbedCount,
+      passwordCount,
+      authFormDetected,
+      draggableCount,
+      metaRefreshFound,
+      ariaLabelCount: document.querySelectorAll('[aria-label]').length,
+      personalInputCount,
+      emptyHeadingCount,
+      emptyLabelCount
+    };
+  })()`);
+
+  if (applicabilityProbe.metaRefreshFound) {
+    findings.push({
+      id: formatFindingId('2.2.1', 'bc659a', 'meta-refresh'),
+      wcagCriterion: '2.2.1',
+      actRuleId: 'bc659a',
+      ruleSlug: 'meta-refresh',
+      pillar: 'accessibility',
+      severity: 'critical',
+      title: 'Automatic page refresh/redirect via meta http-equiv="refresh"',
+      description: 'Page uses a timed meta refresh which prevents users from adjusting time limits.',
+      selector: 'meta[http-equiv="refresh"]',
+      snippet: '<meta http-equiv="refresh">',
+      remediation: 'Remove automatic meta refresh or provide a user control to pause/extend the timer.',
+      source: 'playwright-behavioral'
+    });
+  }
+
+  // Recompute failed WCAG criteria after all Playwright behavioral/probe findings were pushed
+  const allFailedScSet = new Set(
+    findings.map((f) => f.wcagCriterion).filter((sc): sc is string => Boolean(sc))
+  );
+
+  // Merge behavioral pass criteria with axe-core pass criteria & honest N/A criteria
   const passedCriteriaSet = new Set<string>(axePassedSc);
+  const criteriaNotes: Record<string, string> = {};
+
+  const setPass = (sc: string, note: string) => {
+    if (!allFailedScSet.has(sc)) {
+      passedCriteriaSet.add(sc);
+      axeInapplicableSc.delete(sc);
+      criteriaNotes[sc] = note;
+    }
+  };
+
+  const setNA = (sc: string, note: string) => {
+    if (!allFailedScSet.has(sc) && !passedCriteriaSet.has(sc)) {
+      axeInapplicableSc.add(sc);
+      criteriaNotes[sc] = note;
+    }
+  };
+
   for (const result of Object.values(behavioralChecks)) {
-    if (result.status === 'pass' && !failedScSet.has(result.wcag)) {
-      // Only auto-pass 2.4.1, 2.4.7, 2.4.11, 2.1.2, 1.4.10, 1.4.12, 2.5.8 (keep 1.4.4 honest as visual check needed unless failed)
-      if (result.wcag !== '1.4.4') {
-        passedCriteriaSet.add(result.wcag);
-      }
+    if (result.status === 'pass' && !allFailedScSet.has(result.wcag) && result.wcag !== '1.4.4') {
+      setPass(result.wcag, `Playwright: ${result.summary}`);
     }
   }
 
-  // Remove any failed criterion from passed / inapplicable sets
-  for (const failedSc of failedScSet) {
-    passedCriteriaSet.delete(failedSc);
-    axeInapplicableSc.delete(failedSc);
+  // Deterministic pass / N/A from extra Playwright probes
+  if (domData.title.trim()) {
+    setPass('2.4.2', `Playwright: Non-empty <title> "${domData.title.trim().slice(0, 80)}" present.`);
+  }
+  if (domData.lang && !hasViolation(/html-has-lang|html-lang-valid/)) {
+    setPass('3.1.1', `Playwright: Valid root <html lang="${domData.lang}"> attribute detected.`);
+  }
+  if (!extraProbe.orientationLocked) {
+    setPass('1.3.4', 'Playwright: No forced CSS @media (orientation: ...) lock detected.');
+  }
+  if (extraProbe.clickableNonInteractive.length === 0 && !detectedTrapSelector) {
+    setPass('2.1.1', 'Playwright: No clickable non-interactive elements lacking keyboard role/tabindex.');
+  }
+  if (applicabilityProbe.ariaLabelCount === 0) {
+    setNA('2.5.3', 'Playwright: No aria-label overrides present; visible labels match accessible names by default.');
+  } else if (extraProbe.labelInNameIssues.length === 0) {
+    setPass('2.5.3', `Playwright: All ${applicabilityProbe.ariaLabelCount} aria-label control(s) preserve visible label text.`);
   }
 
+  // Media criteria (1.2.1 - 1.2.5, 1.4.2)
+  const hasAnyAudio = applicabilityProbe.audioCount > 0 || applicabilityProbe.mediaEmbedCount > 0;
+  const hasAnyVideo = applicabilityProbe.videoCount > 0 || applicabilityProbe.mediaEmbedCount > 0;
+  if (!hasAnyAudio && !hasAnyVideo) {
+    setNA('1.2.1', 'Playwright: No <audio>, <video>, or embedded media players detected on this page.');
+  }
+  if (!hasAnyVideo) {
+    const noVideoMsg = 'Playwright: No <video> elements or embedded video players detected on this page.';
+    setNA('1.2.2', noVideoMsg);
+    setNA('1.2.3', noVideoMsg);
+    setNA('1.2.4', noVideoMsg);
+    setNA('1.2.5', noVideoMsg);
+  }
+  if (!hasAnyAudio && extraProbe.autoplayMediaCount === 0) {
+    setNA('1.4.2', 'Playwright: No <audio> or auto-playing media detected on this page.');
+  }
+
+  // Form / auth criteria (1.3.5, 3.3.1, 3.3.2, 3.3.3, 3.3.4, 3.3.7, 3.3.8)
+  const hasForms = domData.formControls.length > 0;
+  if (!hasForms) {
+    const noFormMsg = 'Playwright: No visible form controls detected on this page.';
+    setNA('1.3.5', noFormMsg);
+    setNA('3.3.1', noFormMsg);
+    setNA('3.3.2', noFormMsg);
+    setNA('3.3.3', noFormMsg);
+    setNA('3.3.4', noFormMsg);
+    setNA('3.3.7', noFormMsg);
+  } else {
+    if (applicabilityProbe.personalInputCount === 0) {
+      setNA('1.3.5', 'Playwright: Form controls exist, but no personal-data input fields were detected.');
+    } else if (missingAc.length === 0 && !hasViolation(/autocomplete-valid/)) {
+      setPass('1.3.5', `Playwright: Checked ${applicabilityProbe.personalInputCount} personal-data field(s); autocomplete tokens present.`);
+    }
+    if (unlabeledForms.length === 0 && !hasViolation(/^label$|form-label|select-name/)) {
+      setPass('3.3.2', `Playwright: All ${domData.formControls.length} visible form control(s) have programmatic labels.`);
+    }
+  }
+
+  if (!applicabilityProbe.authFormDetected) {
+    setNA('3.3.8', 'Playwright: No password or sign-in form detected on this page.');
+  }
+
+  // Dragging movements (2.5.7)
+  if (applicabilityProbe.draggableCount === 0) {
+    setNA('2.5.7', 'Playwright: No [draggable="true"] or drag-and-drop handlers detected in the DOM.');
+  }
+
+  // Ensure no failed criterion (from axe-core OR Playwright probes) stays in passed/NA
+  for (const failedSc of allFailedScSet) {
+    passedCriteriaSet.delete(failedSc);
+    axeInapplicableSc.delete(failedSc);
+    delete criteriaNotes[failedSc];
+  }
+
+  const autoChecklistCount = Object.keys(checklistOutcomes).length;
   const totalAutomatedChecks =
     axeResults.violations.length +
     axeResults.passes.length +
     axeResults.incomplete.length +
-    Object.keys(behavioralChecks).length;
+    Object.keys(behavioralChecks).length +
+    autoChecklistCount;
 
   return {
     meta: {
@@ -1059,7 +1788,7 @@ async function runChecksOnLoadedPage(
       automatedChecksRun: totalAutomatedChecks,
       browserEngine: 'Chromium (Playwright + axe-core)',
       note:
-        'Verified in real headless Chromium with axe-core, keyboard Tab traversal, focus ring & sticky overlay checks, 24px target size, W3C text spacing injection, and 320px reflow. Screen-reader announcements (4.1.3), reading-order judgment (2.4.3), and cognitive/media checks remain honestly pending human review.'
+        `Verified in real headless Chromium with axe-core, keyboard Tab traversal, focus ring & sticky overlay checks, 24px target size, W3C text spacing, 320px reflow, CSS color/background pairing (testID-025), Label in Name (2.5.3), media/form/auth/drag applicability checks (${axeInapplicableSc.size} N/A), and ${autoChecklistCount} auto-evaluated conformity checklist items.`
     },
     findings,
     inventory: {
@@ -1070,8 +1799,12 @@ async function runChecksOnLoadedPage(
     },
     passedCriteria: Array.from(passedCriteriaSet),
     inapplicableCriteria: Array.from(axeInapplicableSc),
+    criteriaNotes,
     behavioralChecks,
-    keyboardChecks
+    keyboardChecks,
+    checklistOutcomes,
+    checklistNotes,
+    checklistSources
   };
 }
 

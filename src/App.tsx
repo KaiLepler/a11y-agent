@@ -254,6 +254,10 @@ export function App() {
       checklistOutcomes: {
         ...currentAudit.checklistOutcomes,
         [itemId]: outcome
+      },
+      checklistSources: {
+        ...(currentAudit.checklistSources || {}),
+        [itemId]: 'manual'
       }
     });
   };

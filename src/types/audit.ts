@@ -211,13 +211,19 @@ export interface AuditRecord {
   manualReviews: Record<string, ManualCriterionReview>;
   /** Granular checklist outcomes from conformityChecklist.json keyed by item ID */
   checklistOutcomes: Record<string, ChecklistOutcome>;
+  /** Evidence notes for checklist items (populated by Playwright or reviewer) */
+  checklistNotes?: Record<string, string>;
+  /** Source tag for each checklist item outcome */
+  checklistSources?: Record<string, 'playwright' | 'manual'>;
   /** Interactive keyboard verification log */
   keyboardChecks: Record<string, KeyboardCheckRecord>;
   /** Report export profile metadata */
   reportProfile: ReportProfile;
-  /** Criteria explicitly verified as passed by imported or Playwright automated checks */
+  /** Criteria explicitly verified as passed or inapplicable by automated/Playwright checks */
   importedPassedCriteria: string[];
   importedInapplicableCriteria: string[];
+  /** Human-readable rationale per criterion from Playwright/imported checks */
+  importedCriteriaNotes?: Record<string, string>;
   /** Real-browser behavioral check summaries keyed by check ID */
   behavioralChecks?: Record<string, BehavioralCheckResult>;
 }

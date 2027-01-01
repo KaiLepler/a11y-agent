@@ -63,6 +63,7 @@ export interface ParsedImportResult {
   note: string;
   behavioralChecks?: Record<string, BehavioralCheckResult>;
   keyboardChecks?: Record<string, KeyboardCheckRecord>;
+  criteriaNotes?: Record<string, string>;
 }
 
 /**
@@ -150,7 +151,11 @@ export function parseImportedReportJson(rawJson: string): ParsedImportResult {
       automatedChecksRun: Number(data.automatedChecksRun) || findings.length + tabStops.length,
       note: 'Imported real-browser Playwright audit (Tab stops, focus rings, sticky obscuration, target size, text spacing, 320px reflow, and axe-core). Screen-reader and cognitive checks remain honestly pending human review.',
       behavioralChecks: rawBehavioral,
-      keyboardChecks
+      keyboardChecks,
+      criteriaNotes:
+        data.criteriaNotes && typeof data.criteriaNotes === 'object'
+          ? (data.criteriaNotes as Record<string, string>)
+          : undefined
     };
   }
 
@@ -372,12 +377,20 @@ export function createAuditRecordFromScan(
     inapplicableCriteria?: string[];
     behavioralChecks?: Record<string, BehavioralCheckResult>;
     keyboardChecks?: Record<string, KeyboardCheckRecord>;
+    checklistOutcomes?: AuditRecord['checklistOutcomes'];
+    checklistNotes?: AuditRecord['checklistNotes'];
+    checklistSources?: AuditRecord['checklistSources'];
+    criteriaNotes?: Record<string, string>;
   },
   extras?: {
     passedCriteria?: string[];
     inapplicableCriteria?: string[];
     behavioralChecks?: Record<string, BehavioralCheckResult>;
     keyboardChecks?: Record<string, KeyboardCheckRecord>;
+    checklistOutcomes?: AuditRecord['checklistOutcomes'];
+    checklistNotes?: AuditRecord['checklistNotes'];
+    checklistSources?: AuditRecord['checklistSources'];
+    criteriaNotes?: Record<string, string>;
   }
 ): AuditRecord {
   const id = `audit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -387,7 +400,9 @@ export function createAuditRecordFromScan(
     findings: payload.findings,
     inventory: payload.inventory,
     manualReviews: {},
-    checklistOutcomes: {},
+    checklistOutcomes: extras?.checklistOutcomes || payload.checklistOutcomes || {},
+    checklistNotes: extras?.checklistNotes || payload.checklistNotes || {},
+    checklistSources: extras?.checklistSources || payload.checklistSources || {},
     keyboardChecks: extras?.keyboardChecks || payload.keyboardChecks || {},
     reportProfile: {
       productName: payload.inventory.title || payload.meta.targetLabel,
@@ -402,6 +417,7 @@ export function createAuditRecordFromScan(
     importedPassedCriteria: extras?.passedCriteria || payload.passedCriteria || [],
     importedInapplicableCriteria:
       extras?.inapplicableCriteria || payload.inapplicableCriteria || [],
+    importedCriteriaNotes: extras?.criteriaNotes || payload.criteriaNotes || {},
     behavioralChecks: extras?.behavioralChecks || payload.behavioralChecks
   };
 }

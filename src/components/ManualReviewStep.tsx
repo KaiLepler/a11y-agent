@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import conformityData from '../data/conformityChecklist.json';
+import {
+  getChecklistAutomationMeta,
+  type ChecklistAutomationTier
+} from '../data/checklistAutomation';
 import { DEFAULT_KEYBOARD_CHECKS } from '../data/wcag22';
 import type {
   AuditRecord,
@@ -41,6 +45,7 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
   const [levelFilter, setLevelFilter] = useState<'all' | 'A' | 'AA'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | ConformanceStatus>('all');
   const [themeFilter, setThemeFilter] = useState<string>('all');
+  const [automationFilter, setAutomationFilter] = useState<'all' | ChecklistAutomationTier | 'pending'>('all');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
   const evaluations = useMemo(() => evaluateAllCriteria(audit), [audit]);
@@ -76,9 +81,31 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
     return Array.from(set).sort();
   }, []);
 
+  const tierCounts = useMemo(() => {
+    let pw = 0;
+    let hybrid = 0;
+    let human = 0;
+    for (const item of CHECKLIST_ITEMS) {
+      const t = getChecklistAutomationMeta(item.id).tier;
+      if (t === 'playwright') pw++;
+      else if (t === 'hybrid') hybrid++;
+      else human++;
+    }
+    return { pw, hybrid, human };
+  }, []);
+
   const filteredChecklist = useMemo(() => {
-    return CHECKLIST_ITEMS.filter((i) => themeFilter === 'all' || i.theme === themeFilter);
-  }, [themeFilter]);
+    return CHECKLIST_ITEMS.filter((i) => {
+      if (themeFilter !== 'all' && i.theme !== themeFilter) return false;
+      if (automationFilter === 'pending') {
+        return (audit.checklistOutcomes[i.id] || 'pending') === 'pending';
+      }
+      if (automationFilter !== 'all') {
+        return getChecklistAutomationMeta(i.id).tier === automationFilter;
+      }
+      return true;
+    });
+  }, [themeFilter, automationFilter, audit.checklistOutcomes]);
 
   const safeExternalUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : null);
 
@@ -196,7 +223,27 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
         )}
 
         {tab === 'checklist' && (
-          <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="checklist-automation" className="sr-only">
+              Filter checklist by automation coverage
+            </label>
+            <select
+              id="checklist-automation"
+              value={automationFilter}
+              onChange={(e) =>
+                setAutomationFilter(
+                  e.target.value as 'all' | ChecklistAutomationTier | 'pending'
+                )
+              }
+              className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="all">All checks ({CHECKLIST_ITEMS.length})</option>
+              <option value="playwright">Playwright automated ({tierCounts.pw})</option>
+              <option value="hybrid">Hybrid · PW hint + review ({tierCounts.hybrid})</option>
+              <option value="human-or-ai">Human / AI judgment ({tierCounts.human})</option>
+              <option value="pending">Still pending ({CHECKLIST_ITEMS.length - counts.clDone})</option>
+            </select>
+
             <label htmlFor="checklist-theme" className="sr-only">
               Filter checklist by theme
             </label>
@@ -206,7 +253,7 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
               onChange={(e) => setThemeFilter(e.target.value)}
               className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
-              <option value="all">All themes ({CHECKLIST_ITEMS.length})</option>
+              <option value="all">All themes</option>
               {checklistThemes.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -248,8 +295,16 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
                     {ev.source === 'automated-pass' && (
                       <>
                         <span aria-hidden="true">·</span>
+                        <span className="text-[#0f5f6e] dark:text-[#38bdf8]">
+                          Verified by Playwright / automation
+                        </span>
+                      </>
+                    )}
+                    {ev.source === 'imported-na' && (
+                      <>
+                        <span aria-hidden="true">·</span>
                         <span className="text-slate-500 dark:text-slate-400">
-                          Verified by automation
+                          Auto N/A (Playwright)
                         </span>
                       </>
                     )}
@@ -266,6 +321,12 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
                       {ev.findings[0].title}
                     </p>
                   )}
+                  {(ev.source === 'automated-pass' || ev.source === 'imported-na') &&
+                    ev.note && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {ev.note}
+                      </p>
+                    )}
                   <input
                     type="text"
                     aria-label={`Reviewer notes for ${ev.spec.id} ${ev.spec.title}`}
@@ -392,6 +453,9 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
         <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
           {filteredChecklist.map((item) => {
             const outcome: ChecklistOutcome = audit.checklistOutcomes[item.id] || 'pending';
+            const source = audit.checklistSources?.[item.id];
+            const evidenceNote = audit.checklistNotes?.[item.id];
+            const autoMeta = getChecklistAutomationMeta(item.id);
             const isExpanded = expandedItem === item.id;
             const infoUrl = safeExternalUrl(item.moreInfo);
             return (
@@ -414,10 +478,33 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
                           <span>{item.priority}</span>
                         </>
                       )}
+                      <span aria-hidden="true">·</span>
+                      {source === 'playwright' ? (
+                        <span className="font-medium text-[#0f5f6e] dark:text-[#38bdf8]">
+                          Verified by Playwright
+                        </span>
+                      ) : autoMeta.tier === 'playwright' ? (
+                        <span className="text-[#0f5f6e] dark:text-[#38bdf8]">
+                          Playwright-automatable
+                        </span>
+                      ) : autoMeta.tier === 'hybrid' ? (
+                        <span className="text-slate-600 dark:text-slate-300">
+                          Hybrid (PW hint + judgment)
+                        </span>
+                      ) : (
+                        <span className="text-amber-700 dark:text-amber-400">
+                          Human / AI judgment
+                        </span>
+                      )}
                     </div>
                     <h2 className="text-sm font-medium text-slate-900 dark:text-slate-100">
                       {item.title}
                     </h2>
+                    {evidenceNote && (
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                        {evidenceNote}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">

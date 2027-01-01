@@ -69,7 +69,9 @@ export function evaluateAllCriteria(audit: AuditRecord): CriterionEvaluation[] {
         status: 'not-applicable',
         source: 'imported-na',
         findings: [],
-        note: 'Reported as inapplicable by imported automated test suite.'
+        note:
+          audit.importedCriteriaNotes?.[spec.id] ||
+          'Reported as inapplicable by automated browser/test checks.'
       };
     }
 
@@ -79,7 +81,9 @@ export function evaluateAllCriteria(audit: AuditRecord): CriterionEvaluation[] {
         status: 'supports',
         source: 'automated-pass',
         findings: [],
-        note: 'Passed in imported automated test suite with 0 open violations.'
+        note:
+          audit.importedCriteriaNotes?.[spec.id] ||
+          'Passed in automated browser/test suite with 0 open violations.'
       };
     }
 
