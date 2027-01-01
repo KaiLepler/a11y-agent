@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Copy, Download, Printer } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Check, Copy, Download, Eye, Printer } from 'lucide-react';
 import type { AuditRecord, ReportProfile } from '../types/audit';
+import { OutputPreviewModal } from './OutputPreviewModal';
 import {
   evaluateAllCriteria,
   generateAgenticTodoMarkdown,
@@ -64,6 +65,8 @@ const FORMAT_META: Record<
 export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }) => {
   const [format, setFormat] = useState<ExportFormat>('vpat-int');
   const [copied, setCopied] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const evals = useMemo(() => evaluateAllCriteria(audit), [audit]);
 
@@ -228,23 +231,34 @@ export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copy output
-                </>
-              )}
-            </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                ref={previewBtnRef}
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-md border border-[#0f5f6e] bg-[#0f5f6e]/5 px-3 text-xs font-medium text-[#0f5f6e] hover:bg-[#0f5f6e]/10 dark:border-[#38bdf8] dark:bg-[#38bdf8]/10 dark:text-[#38bdf8] dark:hover:bg-[#38bdf8]/20"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Preview output
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy output
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <p className="no-print text-xs text-slate-500 dark:text-slate-400">
@@ -262,6 +276,18 @@ export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }
           </div>
         </section>
       </div>
+
+      <OutputPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title={FORMAT_META[format].label}
+        filename={filename}
+        content={renderedOutput}
+        isMarkdown={FORMAT_META[format].mime.startsWith('text/markdown')}
+        mimeType={FORMAT_META[format].mime}
+        onDownload={() => downloadTextFile(filename, renderedOutput, FORMAT_META[format].mime)}
+        returnFocusRef={previewBtnRef}
+      />
     </div>
   );
 };

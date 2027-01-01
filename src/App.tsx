@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Moon, Sun } from 'lucide-react';
 import { ExportStep } from './components/ExportStep';
 import { FindingsStep } from './components/FindingsStep';
 import { ManualReviewStep } from './components/ManualReviewStep';
 import { ScanStep } from './components/ScanStep';
+import { UserGuideModal } from './components/UserGuideModal';
 import type {
+  AiChecklistVerdict,
+  AiCriterionVerdict,
+  AiReviewMeta,
   AppStep,
   AuditRecord,
   ChecklistOutcome,
@@ -29,19 +33,34 @@ export function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playwrightAvailable, setPlaywrightAvailable] = useState<boolean>(true);
+  const [aiReviewAvailable, setAiReviewAvailable] = useState<boolean>(false);
+  const [aiModel, setAiModel] = useState<string>('gemini-3.5-flash-lite');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    let active = true;
     fetch('/api/health')
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return;
         if (typeof data?.playwrightAvailable === 'boolean') {
           setPlaywrightAvailable(data.playwrightAvailable);
+        }
+        if (typeof data?.aiReviewAvailable === 'boolean') {
+          setAiReviewAvailable(data.aiReviewAvailable);
+        }
+        if (typeof data?.aiModel === 'string' && data.aiModel) {
+          setAiModel(data.aiModel);
         }
       })
       .catch(() => {
         // leave default
       });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [step]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -262,6 +281,42 @@ export function App() {
     });
   };
 
+  const handleSaveAiReview = (
+    meta: AiReviewMeta,
+    criteriaVerdicts: Record<string, AiCriterionVerdict>,
+    checklistVerdicts: Record<string, AiChecklistVerdict>
+  ) => {
+    if (!currentAudit) return;
+    commitAudit({
+      ...currentAudit,
+      aiReviewMeta: meta,
+      aiVerdicts: {
+        ...(currentAudit.aiVerdicts || {}),
+        ...criteriaVerdicts
+      },
+      aiChecklistVerdicts: {
+        ...(currentAudit.aiChecklistVerdicts || {}),
+        ...checklistVerdicts
+      }
+    });
+  };
+
+  const handleAcceptHighConfidenceAi = (
+    nextManualReviews: AuditRecord['manualReviews'],
+    nextChecklistOutcomes: AuditRecord['checklistOutcomes'],
+    nextChecklistSources: Record<string, 'playwright' | 'manual'>,
+    nextChecklistNotes: Record<string, string>
+  ) => {
+    if (!currentAudit) return;
+    commitAudit({
+      ...currentAudit,
+      manualReviews: nextManualReviews,
+      checklistOutcomes: nextChecklistOutcomes,
+      checklistSources: nextChecklistSources,
+      checklistNotes: nextChecklistNotes
+    });
+  };
+
   const handleUpdateProfile = (nextProfile: ReportProfile) => {
     if (!currentAudit) return;
     commitAudit({ ...currentAudit, reportProfile: nextProfile });
@@ -330,7 +385,16 @@ export function App() {
             })}
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              ref={guideBtnRef}
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              User Guide
+            </button>
             <button
               type="button"
               onClick={handleNewAudit}
@@ -396,9 +460,13 @@ export function App() {
         {step === 'manual' && currentAudit && (
           <ManualReviewStep
             audit={currentAudit}
+            aiReviewAvailable={aiReviewAvailable}
+            aiModel={aiModel}
             onUpdateManualReview={handleUpdateManualReview}
             onUpdateKeyboardCheck={handleUpdateKeyboardCheck}
             onUpdateChecklistOutcome={handleUpdateChecklistOutcome}
+            onSaveAiReview={handleSaveAiReview}
+            onAcceptHighConfidenceAi={handleAcceptHighConfidenceAi}
             onGoExport={() => setStep('export')}
           />
         )}
@@ -410,7 +478,7 @@ export function App() {
 
       <footer className="mt-12 border-t border-slate-200 py-6 dark:border-slate-800">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-500 dark:text-slate-400 sm:px-6">
-          <p>Clearcheck · Audits saved locally in your browser · No external API keys required</p>
+          <p>Clearcheck · Audits saved locally in your browser · Optional Gemini Flash Lite semantic pre-review</p>
           <button
             type="button"
             onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
@@ -430,6 +498,12 @@ export function App() {
           </button>
         </div>
       </footer>
+
+      <UserGuideModal
+        isOpen={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        returnFocusRef={guideBtnRef}
+      />
     </div>
   );
 }

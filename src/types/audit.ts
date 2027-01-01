@@ -226,6 +226,42 @@ export interface AuditRecord {
   importedCriteriaNotes?: Record<string, string>;
   /** Real-browser behavioral check summaries keyed by check ID */
   behavioralChecks?: Record<string, BehavioralCheckResult>;
+  /** Optional Gemini semantic pre-evaluation metadata */
+  aiReviewMeta?: AiReviewMeta;
+  /** Optional AI verdicts per WCAG criterion ID (advisory until accepted by human) */
+  aiVerdicts?: Record<string, AiCriterionVerdict>;
+  /** Optional AI verdicts per conformity checklist item ID (advisory until accepted by human) */
+  aiChecklistVerdicts?: Record<string, AiChecklistVerdict>;
+}
+
+export type AiCriterionVerdictStatus =
+  | 'likely-supports'
+  | 'likely-issue'
+  | 'likely-na'
+  | 'needs-human';
+
+export type AiChecklistVerdictStatus = 'pass' | 'fail' | 'na' | 'needs-human';
+
+export type AiConfidence = 'high' | 'medium' | 'low';
+
+export interface AiCriterionVerdict {
+  id: string;
+  verdict: AiCriterionVerdictStatus;
+  confidence: AiConfidence;
+  rationale: string;
+}
+
+export interface AiChecklistVerdict {
+  id: string;
+  verdict: AiChecklistVerdictStatus;
+  confidence: AiConfidence;
+  rationale: string;
+}
+
+export interface AiReviewMeta {
+  model: string;
+  evaluatedAt: string;
+  summary: string;
 }
 
 export type AppStep = 'scan' | 'findings' | 'manual' | 'export';

@@ -4,6 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
+  AI_REVIEW_MODEL,
+  AiReviewError,
+  isAiReviewConfigured,
+  runAiSemanticReview
+} from './server/aiReviewer.js';
+import {
   getPlaywrightAvailability,
   runPlaywrightSampleScan,
   runPlaywrightUrlScan
@@ -34,6 +40,96 @@ const scanHtmlSchema = z.object({
   url: z.string().trim().max(2048).optional()
 });
 
+const aiReviewSchema = z.object({
+  targetLabel: z.string().trim().max(200),
+  targetUrl: z.string().trim().max(2048),
+  lang: z.string().max(40).nullable(),
+  title: z.string().max(300),
+  headings: z
+    .array(
+      z.object({
+        level: z.number().int().min(1).max(6),
+        text: z.string().max(300),
+        isEmpty: z.boolean(),
+        isSkippedLevel: z.boolean()
+      })
+    )
+    .max(60),
+  landmarks: z
+    .array(
+      z.object({
+        role: z.string().max(60),
+        tagName: z.string().max(60),
+        label: z.string().max(200)
+      })
+    )
+    .max(40),
+  images: z
+    .array(
+      z.object({
+        src: z.string().max(300),
+        alt: z.string().max(400).nullable(),
+        isDecorative: z.boolean(),
+        issue: z.string().max(200).nullable()
+      })
+    )
+    .max(60),
+  formControls: z
+    .array(
+      z.object({
+        tagName: z.string().max(40),
+        type: z.string().max(40),
+        label: z.string().max(200),
+        required: z.boolean(),
+        autocomplete: z.string().max(80).nullable(),
+        issue: z.string().max(200).nullable()
+      })
+    )
+    .max(60),
+  links: z
+    .array(
+      z.object({
+        text: z.string().max(200),
+        href: z.string().max(300),
+        opensNewTab: z.boolean(),
+        issue: z.string().max(200).nullable()
+      })
+    )
+    .max(80),
+  ariaSnapshot: z.string().max(16_000).optional(),
+  tabStopCount: z.number().int().min(0).max(500),
+  findings: z
+    .array(
+      z.object({
+        wcagCriterion: z.string().max(20).nullable(),
+        severity: z.string().max(30),
+        title: z.string().max(250),
+        selector: z.string().max(250)
+      })
+    )
+    .max(100),
+  pendingCriteria: z
+    .array(
+      z.object({
+        id: z.string().max(20),
+        level: z.enum(['A', 'AA']),
+        title: z.string().max(160),
+        description: z.string().max(400)
+      })
+    )
+    .max(55),
+  pendingChecklist: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        theme: z.string().max(80),
+        title: z.string().max(260),
+        wcag: z.array(z.string().max(30)).max(12)
+      })
+    )
+    .max(75)
+});
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -45,7 +141,9 @@ async function startServer() {
       ok: true,
       mode: 'deterministic-local',
       playwrightAvailable: pw.available,
-      browserEngine: pw.engineLabel
+      browserEngine: pw.engineLabel,
+      aiReviewAvailable: isAiReviewConfigured(),
+      aiModel: AI_REVIEW_MODEL
     });
   });
 
@@ -149,6 +247,26 @@ async function startServer() {
       note: 'Built-in sample HTML fixture scanned live through the deterministic HTML scanner engine.'
     });
     res.json(result);
+  });
+
+  app.post('/api/ai-review', async (req, res) => {
+    const parsed = aiReviewSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid AI review payload.' });
+      return;
+    }
+
+    try {
+      const result = await runAiSemanticReview(parsed.data);
+      res.json(result);
+    } catch (err) {
+      if (err instanceof AiReviewError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'AI semantic review failed.';
+      res.status(502).json({ error: message });
+    }
   });
 
   const distDir = path.resolve(__dirname, 'dist');

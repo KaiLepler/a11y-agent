@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import conformityData from '../data/conformityChecklist.json';
 import {
   getChecklistAutomationMeta,
@@ -7,6 +7,10 @@ import {
 } from '../data/checklistAutomation';
 import { DEFAULT_KEYBOARD_CHECKS } from '../data/wcag22';
 import type {
+  AiChecklistVerdict,
+  AiCriterionVerdict,
+  AiCriterionVerdictStatus,
+  AiReviewMeta,
   AuditRecord,
   ChecklistItem,
   ChecklistOutcome,
@@ -20,10 +24,58 @@ type ReviewTab = 'wcag' | 'keyboard' | 'checklist';
 
 interface ManualReviewStepProps {
   audit: AuditRecord;
+  aiReviewAvailable: boolean;
+  aiModel: string;
   onUpdateManualReview: (criterionId: string, status: ConformanceStatus, notes: string) => void;
   onUpdateKeyboardCheck: (checkId: string, status: ChecklistOutcome, note: string) => void;
   onUpdateChecklistOutcome: (itemId: string, outcome: ChecklistOutcome) => void;
+  onSaveAiReview: (
+    meta: AiReviewMeta,
+    criteriaVerdicts: Record<string, AiCriterionVerdict>,
+    checklistVerdicts: Record<string, AiChecklistVerdict>
+  ) => void;
+  onAcceptHighConfidenceAi: (
+    nextManualReviews: AuditRecord['manualReviews'],
+    nextChecklistOutcomes: AuditRecord['checklistOutcomes'],
+    nextChecklistSources: Record<string, 'playwright' | 'manual'>,
+    nextChecklistNotes: Record<string, string>
+  ) => void;
   onGoExport: () => void;
+}
+
+const AI_CRITERION_LABEL: Record<AiCriterionVerdictStatus, string> = {
+  'likely-supports': 'Likely Supports',
+  'likely-issue': 'Likely Issue',
+  'likely-na': 'Likely N/A',
+  'needs-human': 'Needs Human'
+};
+
+const AI_CRITERION_CLASS: Record<AiCriterionVerdictStatus, string> = {
+  'likely-supports': 'text-emerald-700 dark:text-emerald-400',
+  'likely-issue': 'text-red-700 dark:text-red-400',
+  'likely-na': 'text-slate-600 dark:text-slate-300',
+  'needs-human': 'text-amber-700 dark:text-amber-400'
+};
+
+const AI_CHECKLIST_LABEL: Record<AiChecklistVerdict['verdict'], string> = {
+  pass: 'Likely Pass',
+  fail: 'Likely Fail',
+  na: 'Likely N/A',
+  'needs-human': 'Needs Human'
+};
+
+const AI_CHECKLIST_CLASS: Record<AiChecklistVerdict['verdict'], string> = {
+  pass: 'text-emerald-700 dark:text-emerald-400',
+  fail: 'text-red-700 dark:text-red-400',
+  na: 'text-slate-600 dark:text-slate-300',
+  'needs-human': 'text-amber-700 dark:text-amber-400'
+};
+
+function mapAiCriterionToStatus(verdict: AiCriterionVerdictStatus): ConformanceStatus | null {
+  if (verdict === 'likely-supports') return 'supports';
+  if (verdict === 'likely-issue') return 'partially-supports';
+  if (verdict === 'likely-na') return 'not-applicable';
+  return null;
 }
 
 const STATUS_TEXT_CLASS: Record<ConformanceStatus, string> = {
@@ -36,9 +88,13 @@ const STATUS_TEXT_CLASS: Record<ConformanceStatus, string> = {
 
 export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
   audit,
+  aiReviewAvailable,
+  aiModel,
   onUpdateManualReview,
   onUpdateKeyboardCheck,
   onUpdateChecklistOutcome,
+  onSaveAiReview,
+  onAcceptHighConfidenceAi,
   onGoExport
 }) => {
   const [tab, setTab] = useState<ReviewTab>('wcag');
@@ -47,6 +103,8 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
   const [themeFilter, setThemeFilter] = useState<string>('all');
   const [automationFilter, setAutomationFilter] = useState<'all' | ChecklistAutomationTier | 'pending'>('all');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const evaluations = useMemo(() => evaluateAllCriteria(audit), [audit]);
 
@@ -107,6 +165,173 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
     });
   }, [themeFilter, automationFilter, audit.checklistOutcomes]);
 
+  const pendingCriteriaForAi = useMemo(
+    () => evaluations.filter((e) => e.status === 'not-evaluated'),
+    [evaluations]
+  );
+
+  const pendingChecklistForAi = useMemo(
+    () => CHECKLIST_ITEMS.filter((i) => (audit.checklistOutcomes[i.id] || 'pending') === 'pending'),
+    [audit.checklistOutcomes]
+  );
+
+  const aiCounts = useMemo(() => {
+    const critEntries = Object.values(audit.aiVerdicts || {});
+    const clEntries = Object.values(audit.aiChecklistVerdicts || {});
+    const highConfCrit = critEntries.filter(
+      (v) =>
+        v.confidence === 'high' &&
+        (v.verdict === 'likely-supports' || v.verdict === 'likely-na') &&
+        (audit.manualReviews[v.id]?.status || 'not-evaluated') === 'not-evaluated'
+    ).length;
+    const highConfCl = clEntries.filter(
+      (v) =>
+        v.confidence === 'high' &&
+        (v.verdict === 'pass' || v.verdict === 'na') &&
+        (audit.checklistOutcomes[v.id] || 'pending') === 'pending'
+    ).length;
+    return {
+      totalCrit: critEntries.length,
+      totalCl: clEntries.length,
+      highConfReady: highConfCrit + highConfCl
+    };
+  }, [audit.aiVerdicts, audit.aiChecklistVerdicts, audit.manualReviews, audit.checklistOutcomes]);
+
+  const handleRunAiPreReview = async () => {
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const payload = {
+        targetLabel: audit.meta.targetLabel,
+        targetUrl: audit.meta.targetUrl,
+        lang: audit.inventory.lang,
+        title: audit.inventory.title,
+        headings: audit.inventory.headings.slice(0, 40).map((h) => ({
+          level: h.level,
+          text: h.text,
+          isEmpty: h.isEmpty,
+          isSkippedLevel: h.isSkippedLevel
+        })),
+        landmarks: audit.inventory.landmarks.slice(0, 30).map((l) => ({
+          role: l.role,
+          tagName: l.tagName,
+          label: l.label
+        })),
+        images: audit.inventory.images.slice(0, 40).map((i) => ({
+          src: i.src,
+          alt: i.alt,
+          isDecorative: i.isDecorative,
+          issue: i.issue
+        })),
+        formControls: audit.inventory.formControls.slice(0, 40).map((c) => ({
+          tagName: c.tagName,
+          type: c.type,
+          label: c.label,
+          required: c.required,
+          autocomplete: c.autocomplete,
+          issue: c.issue
+        })),
+        links: audit.inventory.links.slice(0, 50).map((l) => ({
+          text: l.text,
+          href: l.href,
+          opensNewTab: l.opensNewTab,
+          issue: l.issue
+        })),
+        ariaSnapshot: audit.inventory.ariaSnapshot,
+        tabStopCount: audit.inventory.tabStops?.length || 0,
+        findings: audit.findings
+          .filter((f) => !f.resolved)
+          .slice(0, 40)
+          .map((f) => ({
+            wcagCriterion: f.wcagCriterion,
+            severity: f.severity,
+            title: f.title,
+            selector: f.selector
+          })),
+        pendingCriteria: pendingCriteriaForAi.map((e) => ({
+          id: e.spec.id,
+          level: e.spec.level,
+          title: e.spec.title,
+          description: e.spec.description.slice(0, 320)
+        })),
+        pendingChecklist: pendingChecklistForAi.slice(0, 45).map((i) => ({
+          id: i.id,
+          theme: i.theme,
+          title: i.title.slice(0, 220),
+          wcag: i.wcagRaw
+        }))
+      };
+
+      const res = await fetch('/api/ai-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Gemini semantic pre-evaluation failed.');
+      }
+
+      const critMap: Record<string, AiCriterionVerdict> = {};
+      for (const v of data.criteriaVerdicts || []) {
+        critMap[v.id] = v;
+      }
+      const clMap: Record<string, AiChecklistVerdict> = {};
+      for (const v of data.checklistVerdicts || []) {
+        clMap[v.id] = v;
+      }
+      onSaveAiReview(
+        {
+          model: String(data.model || aiModel),
+          evaluatedAt: String(data.evaluatedAt || new Date().toISOString()),
+          summary: String(data.summary || 'Gemini semantic pre-evaluation completed.')
+        },
+        critMap,
+        clMap
+      );
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Unable to complete AI pre-evaluation.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleBulkAcceptHighConfidence = () => {
+    const now = new Date().toISOString();
+    const nextManual = { ...audit.manualReviews };
+    for (const v of Object.values(audit.aiVerdicts || {})) {
+      const mapped = mapAiCriterionToStatus(v.verdict);
+      if (
+        v.confidence === 'high' &&
+        (v.verdict === 'likely-supports' || v.verdict === 'likely-na') &&
+        mapped &&
+        (nextManual[v.id]?.status || 'not-evaluated') === 'not-evaluated'
+      ) {
+        nextManual[v.id] = {
+          status: mapped,
+          notes: `[AI-assisted · ${audit.aiReviewMeta?.model || aiModel}, accepted] ${v.rationale}`,
+          updatedAt: now
+        };
+      }
+    }
+
+    const nextClOutcomes = { ...audit.checklistOutcomes };
+    const nextClSources = { ...(audit.checklistSources || {}) };
+    const nextClNotes = { ...(audit.checklistNotes || {}) };
+    for (const v of Object.values(audit.aiChecklistVerdicts || {})) {
+      if (
+        v.confidence === 'high' &&
+        (v.verdict === 'pass' || v.verdict === 'na') &&
+        (nextClOutcomes[v.id] || 'pending') === 'pending'
+      ) {
+        nextClOutcomes[v.id] = v.verdict;
+        nextClSources[v.id] = 'manual';
+        nextClNotes[v.id] = `[AI-assisted, accepted] ${v.rationale}`;
+      }
+    }
+    onAcceptHighConfidenceAi(nextManual, nextClOutcomes, nextClSources, nextClNotes);
+  };
+
   const safeExternalUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : null);
 
   return (
@@ -137,6 +362,71 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
           Proceed to export
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
+      </div>
+
+      {/* Optional Gemini Flash Lite semantic pre-evaluation bar */}
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 md:flex-row md:items-center">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+              <Sparkles className="h-3.5 w-3.5 text-[#0f5f6e] dark:text-[#38bdf8]" aria-hidden="true" />
+              AI semantic pre-evaluation
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono">{aiModel}</span>
+            <span aria-hidden="true">·</span>
+            <span>Advisory only (never auto-certifies exports)</span>
+          </div>
+          {audit.aiReviewMeta ? (
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {audit.aiReviewMeta.summary} ({aiCounts.totalCrit} WCAG criteria · {aiCounts.totalCl} checklist suggestions)
+            </p>
+          ) : aiReviewAvailable ? (
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Pre-evaluate {pendingCriteriaForAi.length} pending WCAG criteria and {Math.min(pendingChecklistForAi.length, 45)} pending checklist items using the lowest-cost Gemini model.
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              AI pre-evaluation is optional. Click to run against {pendingCriteriaForAi.length} pending WCAG criteria and {Math.min(pendingChecklistForAi.length, 45)} checklist items when connected.
+            </p>
+          )}
+          {aiError && (
+            <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+              {aiError}
+            </p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {aiCounts.highConfReady > 0 && (
+            <button
+              type="button"
+              onClick={handleBulkAcceptHighConfidence}
+              className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Accept high-confidence ({aiCounts.highConfReady})
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={aiLoading || (pendingCriteriaForAi.length === 0 && pendingChecklistForAi.length === 0)}
+            onClick={handleRunAiPreReview}
+            className="inline-flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-lg border border-[#0f5f6e] bg-[#0f5f6e]/5 px-4 text-xs font-semibold text-[#0f5f6e] transition-colors hover:bg-[#0f5f6e]/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#38bdf8] dark:bg-[#38bdf8]/10 dark:text-[#38bdf8] dark:hover:bg-[#38bdf8]/20"
+          >
+            {aiLoading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Evaluating...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {audit.aiReviewMeta ? 'Re-run AI review' : 'Pre-evaluate with AI'}
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Section tabs */}
@@ -327,6 +617,40 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
                         {ev.note}
                       </p>
                     )}
+                  {(() => {
+                    const ai = audit.aiVerdicts?.[ev.spec.id];
+                    if (!ai) return null;
+                    const mappedStatus = mapAiCriterionToStatus(ai.verdict);
+                    const canApply = mappedStatus !== null && currentValue === 'not-evaluated';
+                    return (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                        <div className="space-y-0.5">
+                          <span className={`font-semibold ${AI_CRITERION_CLASS[ai.verdict]}`}>
+                            AI verdict: {AI_CRITERION_LABEL[ai.verdict]}
+                          </span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {' '}· {ai.confidence} confidence — {ai.rationale}
+                          </span>
+                        </div>
+                        {canApply && mappedStatus && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateManualReview(
+                                ev.spec.id,
+                                mappedStatus,
+                                `[AI-assisted · ${audit.aiReviewMeta?.model || aiModel}, accepted] ${ai.rationale}`
+                              )
+                            }
+                            className="inline-flex min-h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-300 bg-white px-2.5 text-[11px] font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            Apply
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <input
                     type="text"
                     aria-label={`Reviewer notes for ${ev.spec.id} ${ev.spec.title}`}
@@ -505,6 +829,33 @@ export const ManualReviewStep: React.FC<ManualReviewStepProps> = ({
                         {evidenceNote}
                       </p>
                     )}
+                    {(() => {
+                      const ai = audit.aiChecklistVerdicts?.[item.id];
+                      if (!ai) return null;
+                      const canApply = ai.verdict !== 'needs-human' && outcome === 'pending';
+                      return (
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950">
+                          <div>
+                            <span className={`font-semibold ${AI_CHECKLIST_CLASS[ai.verdict]}`}>
+                              AI verdict: {AI_CHECKLIST_LABEL[ai.verdict]}
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {' '}· {ai.confidence} confidence — {ai.rationale}
+                            </span>
+                          </div>
+                          {canApply && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateChecklistOutcome(item.id, ai.verdict as ChecklistOutcome)}
+                              className="inline-flex min-h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-300 bg-white px-2 text-[11px] font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                            >
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              Apply
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
