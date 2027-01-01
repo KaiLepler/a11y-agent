@@ -3,6 +3,7 @@ import { Check, Copy, Download, Printer } from 'lucide-react';
 import type { AuditRecord, ReportProfile } from '../types/audit';
 import {
   evaluateAllCriteria,
+  generateAgenticTodoMarkdown,
   generateEarlJsonLd,
   generateEuStatementMarkdown,
   generateSarifJson,
@@ -11,7 +12,7 @@ import {
 } from '../utils/exporters';
 import { downloadTextFile } from '../utils/storage';
 
-type ExportFormat = 'vpat-int' | 'eu-statement' | 'earl' | 'sarif' | 'todo';
+type ExportFormat = 'vpat-int' | 'eu-statement' | 'earl' | 'sarif' | 'todo' | 'agentic-todo';
 
 interface ExportStepProps {
   audit: AuditRecord;
@@ -51,6 +52,12 @@ const FORMAT_META: Record<
     ext: 'A11Y-TODO.md',
     mime: 'text/markdown;charset=utf-8',
     desc: 'Prioritized developer remediation checklist with canonical finding IDs.'
+  },
+  'agentic-todo': {
+    label: 'a11y-agentic-todo.md',
+    ext: 'a11y-agentic-todo.md',
+    mime: 'text/markdown;charset=utf-8',
+    desc: 'Remediation backlog reprioritized (P0–P3) for seamless navigation and action reliability by AI/browser agents.'
   }
 };
 
@@ -83,6 +90,8 @@ export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }
         return generateSarifJson(audit);
       case 'todo':
         return generateTodoMarkdown(audit);
+      case 'agentic-todo':
+        return generateAgenticTodoMarkdown(audit);
     }
   }, [audit, format]);
 
@@ -91,7 +100,12 @@ export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'audit';
 
-  const filename = format === 'todo' ? 'A11Y-TODO.md' : `${slug}-${FORMAT_META[format].ext}`;
+  const filename =
+    format === 'todo'
+      ? 'A11Y-TODO.md'
+      : format === 'agentic-todo'
+        ? 'a11y-agentic-todo.md'
+        : `${slug}-${FORMAT_META[format].ext}`;
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(renderedOutput);
@@ -142,7 +156,12 @@ export const ExportStep: React.FC<ExportStepProps> = ({ audit, onUpdateProfile }
             className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg bg-[#0f5f6e] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0b4a56] dark:bg-[#38bdf8] dark:text-slate-950 dark:hover:bg-[#7dd3fc]"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            Download {format === 'todo' ? 'A11Y-TODO.md' : FORMAT_META[format].label}
+            Download{' '}
+            {format === 'todo'
+              ? 'A11Y-TODO.md'
+              : format === 'agentic-todo'
+                ? 'a11y-agentic-todo.md'
+                : FORMAT_META[format].label}
           </button>
         </div>
       </div>

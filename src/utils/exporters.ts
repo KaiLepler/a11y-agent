@@ -418,3 +418,253 @@ export function generateTodoMarkdown(audit: AuditRecord): string {
       : [])
   ].join('\n');
 }
+
+type AgenticPriority = 'P0' | 'P1' | 'P2' | 'P3';
+
+interface ClassifiedAgenticItem {
+  priority: AgenticPriority;
+  reason: string;
+  finding: AuditFinding;
+}
+
+function classifyForAgents(f: AuditFinding): { priority: AgenticPriority; reason: string } {
+  const slug = f.ruleSlug.toLowerCase();
+  const sc = f.wcagCriterion || '';
+
+  // P0: Agents literally cannot identify, target, click, or escape the control
+  if (
+    /button-name|link-name|input-button-name|select-name|aria-input-field-name|aria-command-name|aria-toggle-field-name|empty-link|generic-link|keyboard-trap|focus-not-obscured|aria-hidden-focus|duplicate-id-active|frame-title/.test(
+      slug
+    ) ||
+    slug === 'label' ||
+    slug === 'form-label' ||
+    slug === 'missing-form-label' ||
+    sc === '2.1.2' ||
+    sc === '2.4.11' ||
+    (f.pillar === 'accessibility' && sc === '4.1.2' && /name|label|role/i.test(f.title))
+  ) {
+    return {
+      priority: 'P0',
+      reason: 'Prevents agents from reliably locating, naming, clicking, or exiting this control.'
+    };
+  }
+
+  // P1: Action reliability, state clarity, error recovery, and hit-target accuracy
+  if (
+    /target-size|aria-invalid|error-message|autocomplete|aria-required|aria-valid|aria-allowed|aria-roles|nested-interactive|reflow|text-spacing|landmark-one-main|missing-main|region|skip-link|bypass|document-title|page-title/.test(
+      slug
+    ) ||
+    ['2.5.8', '3.3.1', '3.3.3', '1.3.5', '4.1.3', '1.4.10', '1.4.12', '2.4.1', '2.4.2'].includes(sc)
+  ) {
+    return {
+      priority: 'P1',
+      reason: 'Causes mis-clicks, ambiguous form input, broken navigation shortcuts, or failed error recovery.'
+    };
+  }
+
+  // P3: Primarily human/visual or non-DOM-agent quality items (still required for human WCAG compliance)
+  if (
+    /color-contrast|contrast/.test(slug) ||
+    sc === '1.4.3' ||
+    sc === '1.4.11' ||
+    f.pillar === 'performance' ||
+    f.pillar === 'seo' ||
+    f.pillar === 'security' ||
+    f.pillar === 'best-practices'
+  ) {
+    return {
+      priority: 'P3',
+      reason:
+        f.pillar === 'accessibility'
+          ? 'Low blocker for DOM/accessibility-tree agents, but still critical for human visual accessibility and screenshot-based agents.'
+          : 'General web quality / security hardening (minimal direct impact on accessibility-tree navigation).'
+    };
+  }
+
+  // P2: Page context, structure, and multimodal comprehension
+  return {
+    priority: 'P2',
+    reason: 'Weakens page structure, multimodal context, or token efficiency when agents explore the page.'
+  };
+}
+
+/**
+ * Generates a11y-agentic-todo.md prioritized specifically for seamless operation by
+ * browser-use / computer-use / DOM-driven AI agents rather than standard human WCAG severity.
+ */
+export function generateAgenticTodoMarkdown(audit: AuditRecord): string {
+  const open = audit.findings.filter((f) => !f.resolved);
+  const resolved = audit.findings.filter((f) => f.resolved);
+  const tabStops = audit.inventory.tabStops || [];
+
+  const classified: ClassifiedAgenticItem[] = open.map((finding) => ({
+    finding,
+    ...classifyForAgents(finding)
+  }));
+
+  const byPrio = (p: AgenticPriority) => classified.filter((c) => c.priority === p);
+  const p0 = byPrio('P0');
+  const p1 = byPrio('P1');
+  const p2 = byPrio('P2');
+  const p3 = byPrio('P3');
+
+  // Extra deterministic inventory signals useful specifically to agents
+  const unnamedTabStops = tabStops.filter((s) => !s.accessibleName.trim());
+  const obscuredTabStops = tabStops.filter((s) => s.obscuredPercentage === 100);
+
+  const linkCounts = new Map<string, number>();
+  for (const lk of audit.inventory.links) {
+    const key = lk.text.trim().toLowerCase();
+    if (!key) continue;
+    linkCounts.set(key, (linkCounts.get(key) || 0) + 1);
+  }
+  const duplicateLinkLabels = Array.from(linkCounts.entries())
+    .filter(([, count]) => count > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+
+  const unlabeledForms = audit.inventory.formControls.filter((c) => !c.label.trim());
+  const missingAutocomplete = audit.inventory.formControls.filter(
+    (c) =>
+      !c.autocomplete &&
+      /email|tel|password|name|address|zip|postal|city|country/i.test(`${c.type} ${c.name} ${c.label}`)
+  );
+
+  const hasAriaSnapshot = Boolean(audit.inventory.ariaSnapshot && audit.inventory.ariaSnapshot.trim());
+  const ariaLineCount = hasAriaSnapshot
+    ? (audit.inventory.ariaSnapshot || '').split('\n').filter(Boolean).length
+    : 0;
+
+  let readinessLabel = 'HIGH — Ready for agentic navigation (verify dynamic states)';
+  if (p0.length > 0 || unnamedTabStops.length > 0 || obscuredTabStops.length > 0) {
+    readinessLabel = 'BLOCKED — Resolve P0 items so agents can target controls reliably';
+  } else if (p1.length > 0 || unlabeledForms.length > 0) {
+    readinessLabel = 'MODERATE — Basic navigation works; resolve P1 items to reduce retries';
+  }
+
+  const renderGroup = (
+    items: ClassifiedAgenticItem[],
+    heading: string,
+    summary: string
+  ): string[] => {
+    if (items.length === 0) return [];
+    return [
+      `## ${heading} (${items.length})`,
+      '',
+      summary,
+      '',
+      ...items.flatMap(({ finding: f, reason }) => [
+        `- [ ] \`${f.id}\` **${f.selector}** — ${f.title}`,
+        `  - **Agent Impact:** ${reason}`,
+        `  - **Fix:** ${f.remediation}`,
+        `  - **Human Severity:** ${f.severity}`
+      ]),
+      ''
+    ];
+  };
+
+  const agentSignals: string[] = [];
+  if (unnamedTabStops.length > 0) {
+    agentSignals.push(
+      `- [ ] **Unnamed focusable Tab stops (${unnamedTabStops.length}):** ${unnamedTabStops
+        .slice(0, 6)
+        .map((s) => `\`#${s.step} ${s.selector}\` (${s.role})`)
+        .join(', ')} — add \`aria-label\` or visible text so agents can distinguish them in the accessibility tree.`
+    );
+  }
+  if (obscuredTabStops.length > 0) {
+    agentSignals.push(
+      `- [ ] **Occluded Tab stops (${obscuredTabStops.length}):** ${obscuredTabStops
+        .slice(0, 6)
+        .map((s) => `\`${s.selector}\``)
+        .join(', ')} — sticky/fixed overlays can intercept pointer clicks and confuse vision agents.`
+    );
+  }
+  if (duplicateLinkLabels.length > 0) {
+    agentSignals.push(
+      `- [ ] **Duplicate link labels:** ${duplicateLinkLabels
+        .map(([label, count]) => `"${label}" (${count}×)`)
+        .join(', ')} — differentiate labels or scope within distinct labeled landmarks so agents pick the right action on the first try.`
+    );
+  }
+  if (missingAutocomplete.length > 0) {
+    agentSignals.push(
+      `- [ ] **Missing \`autocomplete\` hints (${missingAutocomplete.length}):** ${missingAutocomplete
+        .slice(0, 6)
+        .map((c) => `\`${c.selector}\``)
+        .join(', ')} — standard tokens improve deterministic form-filling.`
+    );
+  }
+  if (!hasAriaSnapshot) {
+    agentSignals.push(
+      '- [ ] **Run Real Browser (Playwright) scan:** No live accessibility tree (`ariaSnapshot`) or Tab-stop traversal was captured in this static scan. Re-run with Playwright to verify rendered focus rings, sticky overlays, and dynamic controls.'
+    );
+  }
+
+  return [
+    `# Agentic Usability Backlog (\`a11y-agentic-todo.md\`)`,
+    '',
+    `Prioritized for **AI / browser-use / DOM-driven agents** navigating this page seamlessly — distinct from human-only WCAG severity in \`A11Y-TODO.md\`.`,
+    '',
+    `- **Target:** ${audit.meta.targetUrl}`,
+    `- **Scanned:** ${audit.meta.scannedAt.slice(0, 10)}`,
+    `- **Source:** ${audit.meta.browserEngine || audit.meta.sourceType}`,
+    `- **Agent Readiness:** ${readinessLabel}`,
+    `- **Priority Counts:** ${p0.length} P0 Blockers · ${p1.length} P1 Reliability · ${p2.length} P2 Context · ${p3.length} P3 Human-First`,
+    `- **Accessibility Tree Snapshot:** ${hasAriaSnapshot ? `Captured (${ariaLineCount} lines, ${tabStops.length} Tab stops)` : 'Not captured (static scan)'}`,
+    '',
+    ...(agentSignals.length > 0
+      ? [
+          '## Accessibility Tree & Interaction Signals',
+          '',
+          ...agentSignals,
+          ''
+        ]
+      : []),
+    ...renderGroup(
+      p0,
+      'P0 — Agent Blockers (Cannot Locate, Click, or Exit)',
+      'Fix these first. Without deterministic roles, unique accessible names, and unobstructed controls, agents stall, loop, or click the wrong element.'
+    ),
+    ...renderGroup(
+      p1,
+      'P1 — Action Reliability & Error Recovery',
+      'Fix next to prevent mis-clicks, failed form submissions, blind retries, and broken keyboard/landmark navigation.'
+    ),
+    ...renderGroup(
+      p2,
+      'P2 — Context, Structure & Token Efficiency',
+      'Improves semantic comprehension for both DOM-based and multimodal agents while reducing extra exploration steps.'
+    ),
+    ...renderGroup(
+      p3,
+      'P3 — Lower Direct DOM-Agent Impact (Still Important for Humans)',
+      'Rarely blocks DOM/accessibility-tree agents directly, though contrast matters for screenshot/vision agents and all items remain important for human compliance.'
+    ),
+    ...(open.length === 0
+      ? [
+          '## Open Findings',
+          '',
+          'No open automated findings were recorded. Complete the manual checks below before trusting autonomous agent flows.',
+          ''
+        ]
+      : []),
+    '## Final Agentic Verification Checklist',
+    '',
+    '- [ ] Every interactive control exposes a unique, stable `role` + accessible name in the Playwright `ariaSnapshot` (avoid icon-only buttons without `aria-label`).',
+    '- [ ] Async actions (submit, filter, save, errors) announce outcome deterministically via `role="status"`, `role="alert"`, or `aria-live`.',
+    '- [ ] Modals, menus, and popovers expose `aria-expanded` / `role="dialog"`, close reliably with `Escape`, and restore focus to the trigger.',
+    '- [ ] Forms preserve clear validation text linked via `aria-describedby` or `aria-errormessage` so agents can self-correct invalid input.',
+    '- [ ] Avoid brittle hover-only menus or drag-only interactions; provide direct click/keyboard equivalents.',
+    '- [ ] Confirm all human WCAG 2.2 AA items in `A11Y-TODO.md` and the VPAT report remain tracked separately.',
+    ...(resolved.length > 0
+      ? [
+          '',
+          '## Resolved During Review',
+          '',
+          ...resolved.map((f) => `- [x] \`${f.id}\` **${f.selector}** — ${f.title}`)
+        ]
+      : [])
+  ].join('\n');
+}
+
