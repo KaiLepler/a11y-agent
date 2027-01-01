@@ -1,0 +1,1536 @@
+[
+  {
+    "id": "testID-001",
+    "theme": "Form",
+    "title": "Does every input field in the form have a visible label?",
+    "wcagRefs": [
+      "3.3.2"
+    ],
+    "wcagRaw": [
+      "3.3.2 A"
+    ],
+    "priority": "P0",
+    "goodPractice": false,
+    "verifierSteps": [
+      "A label is visually present near the form fields,",
+      "or the form field has a title attribute",
+      "or the field is accompanied by a text that becomes visible when the focus is taken."
+    ],
+    "exceptions": [
+      "When the form field has no visible label but its role is obvious (search field accompanied by a magnifying glass button for example, checkbox to select a line in a data array), this is an exception."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-005",
+    "theme": "Form",
+    "title": "For the input fields which require a specific data format, is this expected data format clearly communicated to the user?",
+    "wcagRefs": [
+      "3.3.2"
+    ],
+    "wcagRaw": [
+      "3.3.2 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "The input format is present visually, and its position allows it to be associated with the appropriate field."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-067",
+    "theme": "Form",
+    "title": "Does each form field have an accessible name?",
+    "wcagRefs": [
+      "1.3.1",
+      "4.1.2"
+    ],
+    "wcagRaw": [
+      "1.3.1 A",
+      "4.1.2 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "All labels are properly linked to their fields, using one of the following: an ARIA attribute aria-labelledby in the field",
+      "an ARIA attribute aria-label in the field",
+      "a label tag with a for attribute referencing the id of the field",
+      "a title attribute in the input tag of the field",
+      "All data formats present are well linked to their input fields, by integrating it: directly in the tag label",
+      "by modifying the field's aria-label attribute",
+      "by adding the format ID in the field's aria-labelledby attribute",
+      "by modifying the accessible description of the field with the attribute aria-describedby"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-003",
+    "theme": "Form",
+    "title": "Are the form elements grouped where it is necessary?",
+    "wcagRefs": [
+      "1.3.1"
+    ],
+    "wcagRaw": [
+      "1.3.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "the presence of a fieldset group or role='group'",
+      "each group possesses a legend ( legend , aria-labelledby )"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-002",
+    "theme": "Form",
+    "title": "Is every input field's label relevant?",
+    "wcagRefs": [
+      "2.4.6"
+    ],
+    "wcagRaw": [
+      "2.4.6 AA"
+    ],
+    "priority": "P0",
+    "goodPractice": false,
+    "verifierSteps": [
+      "The label of each input field is relevant.",
+      "If a data format is indicated for a input field, it is relevant.",
+      "If fields are grouped, check that the legend is relevant."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-004",
+    "theme": "Form",
+    "title": "Are the required input fields clearly identified?",
+    "wcagRefs": [
+      "1.3.1",
+      "3.3.2"
+    ],
+    "wcagRaw": [
+      "1.3.1 A",
+      "3.3.2 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "A text or a visual element (symbol such as an asterisk, an image) must be present to indicate that a form field is mandatory.",
+      "A text must explain the visual element mandatory field. In the source code, this text must appear before the first use.",
+      "In the code, one of the techniques must be implemented: The text or visual element must be embedded in the label tag or linked to the form field (e.g. with a aria-labelledby ...)",
+      "presence of the required attribute or aria-required"
+    ],
+    "exceptions": [
+      "The visual element is optional in the event that the mandatory nature of the fields is obvious (eg: search field, subscription to a newsletter, username / password)"
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-012",
+    "theme": "Form",
+    "title": "Is an autocomplete attribute present for the input fields intended for personal information about the user?",
+    "wcagRefs": [
+      "1.3.5"
+    ],
+    "wcagRaw": [
+      "1.3.5 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "For the input fields intended for information about the user (name, address…), check that the autocomplete attribute is present",
+      "the value indicated for the autocomplete attribute is appropriate with respect to the type of information expected ( exhaustive list of allowed values )"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#make-form-fields-accessible"
+  },
+  {
+    "id": "testID-006",
+    "theme": "Form",
+    "title": "Are the fields in error identified?",
+    "wcagRefs": [
+      "3.3.1"
+    ],
+    "wcagRaw": [
+      "3.3.1 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "check that the label or the accessible name of the field in error is modified so that it is understood that the field is in error (e.g.: addition of the mention 'error', addition of an icon, addition of an aria-labelledby .. .)",
+      "if the visual information does not have a text alternative (e.g.: icon without alternative), check that the field has an attribute aria-invalid='true'"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#detect-identify-errors-and-suggest-corrections"
+  },
+  {
+    "id": "testID-007",
+    "theme": "Form",
+    "title": "Are the error messages explicit?",
+    "wcagRefs": [
+      "3.3.1"
+    ],
+    "wcagRaw": [
+      "3.3.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that:",
+      "an error message is present visually,",
+      "and the field in error is precisely identified by the error message,",
+      "the nature of the error is clear (e.g.: required phone field, invalid email format…)."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#detect-identify-errors-and-suggest-corrections"
+  },
+  {
+    "id": "testID-008",
+    "theme": "Form",
+    "title": "If an error is detected, is a suggestion for correction provided to the user?",
+    "wcagRefs": [
+      "3.3.3"
+    ],
+    "wcagRaw": [
+      "3.3.3 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the error messages give the information necessary about how to correct the errors, for example, with additional help facilitating the correction of the input error or by making suggestions from a limited list of values."
+    ],
+    "exceptions": [
+      "If it's impossible to make a suggestion to correct, the criterion is not applicable."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#detect-identify-errors-and-suggest-corrections"
+  },
+  {
+    "id": "testID-009",
+    "theme": "Form",
+    "title": "For each form requiring sensitive or personal data, does the user have control over their data?",
+    "wcagRefs": [
+      "3.3.4"
+    ],
+    "wcagRaw": [
+      "3.3.4 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "For forms that:",
+      "modify or delete user-specific data,",
+      "submit user test responses,",
+      "cause legal commitments (validate terms of service) or financial transactions (online shopping) for the user to occur,",
+      "Check that the user can modify or cancel before and after validation, unless the validation is explicit (e.g.: use of a checkbox)."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/forms/#detect-identify-errors-and-suggest-corrections"
+  },
+  {
+    "id": "testID-017",
+    "theme": "Textual Content",
+    "title": "Is the page title appropriate?",
+    "wcagRefs": [
+      "2.4.2"
+    ],
+    "wcagRaw": [
+      "2.4.2 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that there is a page title,",
+      "Check that the page title is unique and allows the user to understand the context of the page.",
+      "Check that, when the context of the page is modified asynchronously (search, validation or error in a form, dynamic modification of the content… without reloading the page), the user is notified by modification of the title"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#set-a-title-for-each-page"
+  },
+  {
+    "id": "testID-010",
+    "theme": "Textual Content",
+    "title": "Is the information structured by the appropriate use of heading elements?",
+    "wcagRefs": [
+      "1.3.1"
+    ],
+    "wcagRaw": [
+      "1.3.1 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that elements resembling headings use the correct heading tags ( hn , role='heading' )",
+      "Check that the heading levels are prioritized in a logical oder (without strict requirement of a single heading level skip)"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#start-sections-with-headings"
+  },
+  {
+    "id": "testID-083",
+    "theme": "Textual Content",
+    "title": "Is the information structured by the use of relevant headings?",
+    "wcagRefs": [
+      "2.4.6"
+    ],
+    "wcagRaw": [
+      "2.4.6 AA"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Level headings should be relevant and help understand the content of the page.",
+      "Headings should accurately describe the section of content they present."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#start-sections-with-headings"
+  },
+  {
+    "id": "testID-084",
+    "theme": "Textual Content",
+    "title": "Are level headings present to organize content?",
+    "wcagRefs": [
+      "2.4.10"
+    ],
+    "wcagRaw": [
+      "2.4.10 AAA"
+    ],
+    "priority": "P1",
+    "goodPractice": true,
+    "verifierSteps": [
+      "All sections of the page should have a title that introduces them."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#start-sections-with-headings"
+  },
+  {
+    "id": "testID-068",
+    "theme": "Textual Content",
+    "title": "Does the document possess a semantic structure?",
+    "wcagRefs": [
+      "1.3.1"
+    ],
+    "wcagRaw": [
+      "1.3.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "content should always be placed between semantic tags (for instance p ) in order that its relationship to the rest of the document structure may be understood",
+      "long quotations (paragraph) use blockquote tags",
+      "short quotations use q tags.",
+      "the information presented visually, in a list format, is encoded as an HTML list",
+      "unordered lists use the ul / li tags",
+      "ordered lists use the ol / li tags",
+      "description lists use the dl / dt / dd tags",
+      "link ( <a> ), for any change of context via loading a new URL",
+      "button ( <button> , <input type='button'> ), for any triggering of an action, validation or selection",
+      "Warning: rome ARIA can modify the semantics of HTML tags but not the interactivity, check that they are used in an accessible way"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#use-html-semantics"
+  },
+  {
+    "id": "testID-064",
+    "theme": "Textual Content",
+    "title": "Is the source code valid?",
+    "wcagRefs": [
+      "4.1.1"
+    ],
+    "wcagRaw": [
+      "4.1.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "In the HTML code make sure that:",
+      "elements have complete start and end tags",
+      "elements are nested according to their specifications",
+      "elements do not contain duplicate attributes",
+      "attributes are correctly defined (quotation marks opened and closed)",
+      "each id attribute is unique"
+    ],
+    "exceptions": [
+      "Unless the technical specifications of the application allow it"
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#use-html-semantics"
+  },
+  {
+    "id": "testID-021",
+    "theme": "Textual Content",
+    "title": "Is the main language defined, and does it correspond to the document's primary language?",
+    "wcagRefs": [
+      "3.1.1"
+    ],
+    "wcagRaw": [
+      "3.1.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check there is a lang attribute present (N.B. the presence of the xml:lang attribute is not sufficient to pass this test)",
+      "The value of the lang attribute should correspond to the primary language used on the page"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#declaring-the-main-language-and-language-changes"
+  },
+  {
+    "id": "testID-022",
+    "theme": "Textual Content",
+    "title": "Are changes in language clearly identified?",
+    "wcagRefs": [
+      "3.1.2"
+    ],
+    "wcagRaw": [
+      "3.1.2 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that a lang attribute is present for words and expressions in a foreign language."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#declaring-the-main-language-and-language-changes"
+  },
+  {
+    "id": "testID-023",
+    "theme": "Textual Content",
+    "title": "Are the tables structured properly?",
+    "wcagRefs": [
+      "1.3.1"
+    ],
+    "wcagRaw": [
+      "1.3.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "If the table is a presentation table, remove any semantic tag or attribute of a table ( caption, summary, th, scope, headers …) and add a role='presentation' attribute to the table and therefore this table becomes not applicable for this criterion",
+      "If the table is a data array:",
+      "If a data table has a title (or a caption), check that the title is programmatically linked to the table using one of the following techniques:",
+      "Caption tag",
+      "Aria-label on the table element *",
+      "Aria-labelledby on the element pointing to the title’s ID *",
+      "Title on the table element *",
+      "* Warning: In addition, the technique must be validated with a functional test on the specific environment(s) (browser or technical assistance) targeted by the audit.",
+      "If the data table has a title, check that the title is relevant. The title isn’t empty",
+      "The title helps the user to understand the nature of the data in the table",
+      "If the table includes a summary, check that it is programmatically linked to the table using one of the following techniques: HTML5 : presence of a summary, in accessible masking if necessary or display:none , linked to the table with a aria-describedby",
+      "Older HTML version: the summary is in a summary attribute",
+      "If a summary is provided, check that it is: relevant",
+      "different from the title",
+      "Single header table (a row, or a column header only), check that there are headers ( th )",
+      "Headers th must not be empty",
+      "Double header table (a row and a column header): For each th check that there is a scope='col' attribute for the column headers,",
+      "and that there is a scope='row' attribute for the row headers",
+      "Complex tables (multiple and irregular headers), check that there are headers ( th ) and/or id and headers attributes"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#structuring-data-tables"
+  },
+  {
+    "id": "testID-013",
+    "theme": "Non-text Content",
+    "title": "Do the images have appropriate text alternatives?",
+    "wcagRefs": [
+      "1.1.1"
+    ],
+    "wcagRaw": [
+      "1.1.1 A"
+    ],
+    "priority": "P0",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check the accessible name of the img , area , canvas , SVG , and of those HTML elements with role='img' , and also of those elements input and object that possess the attribute type='image'",
+      "Check that the accessible name is not defined through the title attribute",
+      "For decorative images, check that the alternative text is null",
+      "For complex images, check that an alternative text is provided by content adjacent to the image",
+      "Check that there is no informative image embedded in CSS ( background-image )",
+      "For audio and video resources, check that an alternative text is provided by content that is adjacent"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/textual-content/#structuring-data-tables"
+  },
+  {
+    "id": "testID-062",
+    "theme": "Non-text Content",
+    "title": "Check that no image contains text that could be formatted using CSS styling.",
+    "wcagRefs": [
+      "1.4.5"
+    ],
+    "wcagRaw": [
+      "1.4.5 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that image and graphics elements ( img , input / object type='image' , embed , canvas ) are not used to present text.",
+      "Not applicable if there is no image containing text"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/fr/web/developper/contenu-non-textuel/#fournir-un-equivalent-textuel-pour-les-images-et-les-cadres"
+  },
+  {
+    "id": "testID-014",
+    "theme": "Non-text Content",
+    "title": "Does every captcha image possess an alternative?",
+    "wcagRefs": [
+      "1.1.1"
+    ],
+    "wcagRaw": [
+      "1.1.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the accessible name of each captcha image conveys the purpose of the image and not its content (e.g.: \"captcha (anti-spam image)\")."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#avoid-captcha"
+  },
+  {
+    "id": "testID-015",
+    "theme": "Non-text Content",
+    "title": "If a CAPTCHA is used, is there an alternative for visually impaired, blind and hearing impaired users?",
+    "wcagRefs": [
+      "1.1.1"
+    ],
+    "wcagRaw": [
+      "1.1.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that for each captcha which is exclusively visual or audio, one of the following alternatives is provided in addition:",
+      "audio and visual captcha",
+      "logic problems (question for which the response is obvious, simple maths test…)",
+      "there is another method to access the functionality that is protected by the CAPTCHA"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#avoid-captcha"
+  },
+  {
+    "id": "testID-016",
+    "theme": "Non-text Content",
+    "title": "Does each occurrence of cryptic content (ASCII art, emoticon, cryptic syntax) have an appropriate alternative?",
+    "wcagRefs": [
+      "1.1.1"
+    ],
+    "wcagRaw": [
+      "1.1.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that there is a text alternative provided",
+      "examples: use of an abbr tag with the title attribute",
+      "Use of adjacent content",
+      "Check that the alternative is appropriate"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/fr/web/developper/contenu-non-textuel/#fournir-un-equivalent-textuel-pour-les-images-et-les-cadres"
+  },
+  {
+    "id": "testID-065",
+    "theme": "Non-text Content",
+    "title": "Does each frame element possess a title that is relevant?",
+    "wcagRefs": [
+      "4.1.2"
+    ],
+    "wcagRaw": [
+      "4.1.2 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the value of the title attribute describes the content or the purpose of the iframe or frame element."
+    ],
+    "exceptions": [
+      "A properly masked non-informative frame or iframe does not need a title .",
+      "A title is not required if the content of the iframe is not distinct from the surrounding content and does not have a focusable element inside, and there is an added tabindex='- 1' on the iframe so that it does not receive the focus."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/fr/web/developper/contenu-non-textuel/#fournir-un-equivalent-textuel-pour-les-images-et-les-cadres"
+  },
+  {
+    "id": "testID-024",
+    "theme": "Colors and contrasts",
+    "title": "Is there sufficient contrast between the text color and the background color (except for special cases)?",
+    "wcagRefs": [
+      "1.4.3"
+    ],
+    "wcagRaw": [
+      "1.4.3 AA"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the contrast is sufficient in order that the information communicated by the text or image of text can be understood. For normal text: Font size less than 24px : contrast ratio 4.5:1",
+      "Font size greater than or equal to 24px : contrast ratio 3:1",
+      "For bold text Font size less than 18.5px : contrast ratio 4.5:1",
+      "Font size greater than or equal to 18.5px : contrast ratio 3:1",
+      "For non-underlined links, check that there is sufficient contrast between the body text and the link text"
+    ],
+    "exceptions": [
+      "Logos, decorative texts and inactive elements do not need to respect this ratio and should therefore not be taken into account for the validation of this criterion."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/colors-and-contrasts/#provide-enough-contrast-between-front-and-background-colors"
+  },
+  {
+    "id": "testID-025",
+    "theme": "Colors and contrasts",
+    "title": "For each text whose color is defined by the CSS color property, is the background-color property also filled in and vice versa?",
+    "wcagRefs": [
+      "1.4.3"
+    ],
+    "wcagRaw": [
+      "1.4.3 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "If the text color is defined ( color ), the background color must also be defined ( background-color ).",
+      "If the background color is defined ( background-color ), the text color must be defined too ( color ).",
+      "If a background image is used for an element containing text ( background-image ), the background color must be set ( background-color ).",
+      "More details",
+      "These properties can be applied directly to an element or inherited from a parent. To test, the easiest way is to change the default colors of your browser."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/colors-and-contrasts/#provide-enough-contrast-between-front-and-background-colors"
+  },
+  {
+    "id": "testID-026",
+    "theme": "Colors and contrasts",
+    "title": "Is there sufficient contrast between the colors that are used in the interface components or graphic elements which convey information?",
+    "wcagRefs": [
+      "1.4.11"
+    ],
+    "wcagRaw": [
+      "1.4.11 AA"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that as well as graphics, icons and graphic interactive components have a minimum contrast ratio of 3:1 in order to communicate the information"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/colors-and-contrasts/#provide-enough-contrast-between-front-and-background-colors"
+  },
+  {
+    "id": "testID-027",
+    "theme": "Colors and contrasts",
+    "title": "Is the information also conveyed to the user by other means than colour?",
+    "wcagRefs": [
+      "1.4.1"
+    ],
+    "wcagRaw": [
+      "1.4.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that colour is not the only means of conveying the information:",
+      "the information can also be obtained in text form",
+      "one (or more) visual aids are available to convey the same information (e.g.: icons using the same colours, but different shapes)",
+      "Particular case of non-underlined links in text: the link must have at least a 3:1 contrast ratio with the surrounding text",
+      "and an indicator that does not rely on the use of colour must make the link distinguishable for the user when he/she is focusing on the link or hovers over it with the mouse (e.g.: underlined)",
+      "Remarks:",
+      "are excluded links that are explicit in nature, for example links that are in a website’s navigation areas (page headers and footers, menus or link lists…)",
+      "the criterion is not applicable if no information is conveyed by the use of colour"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/colors-and-contrasts/#do-not-use-colour-or-sensory-characteristics-as-the-unique-source-of-information"
+  },
+  {
+    "id": "testID-051",
+    "theme": "Colors and contrasts",
+    "title": "Is the information also conveyed to the user by other means than a sensory characteristic?",
+    "wcagRefs": [
+      "1.3.3"
+    ],
+    "wcagRaw": [
+      "1.3.3 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the information conveyed by a sensory characteristic (shape, size, position, orientation, sound) can also be obtained with a text or an explicit message.",
+      "Examples of non-conformities:",
+      "identification of an information only with its position: \"to go to the next page press the button on the right\", or \"choose one of the links displayed above the image to know more\"",
+      "identification of information only from its visual shape or a graphical symbol: \"Press the round button to leave\"",
+      "The criterion is not applicable if no information is conveyed with the use of sound, orientation, size, shape or position"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/colors-and-contrasts/#do-not-use-colour-or-sensory-characteristics-as-the-unique-source-of-information"
+  },
+  {
+    "id": "testID-011",
+    "theme": "Common navigation",
+    "title": "Does the accessible name of the interface components contain at a minimum the label visible on the screen?",
+    "wcagRefs": [
+      "2.5.3"
+    ],
+    "wcagRaw": [
+      "2.5.3 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the text of the displayed label (the textual description or the text of the image visible on the screen) is present in the accessible name of this component (to find out more: The accessible name in HTML )",
+      "Not applicable, if no interface component has a visible text label (icon without text, for example)"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#text-of-links-and-buttons-must-be-accessible"
+  },
+  {
+    "id": "testID-028",
+    "theme": "Common navigation",
+    "title": "Each link text is explicit, at least if the user takes its context into consideration?",
+    "wcagRefs": [
+      "2.4.4"
+    ],
+    "wcagRaw": [
+      "2.4.4 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "The user should be able to determine whether they want to follow a link, with context, if needed, to understand his destination.",
+      "check that there are not any identical link text pointing to different locations (URLs)",
+      "check that it is possible to determine the action or destination of a link given only its accessible name",
+      "If the above checks are inconclusive, ensure that the target of a link can be inferred from its context"
+    ],
+    "exceptions": [
+      "Except if the link is ambiguous for all users."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#text-of-links-and-buttons-must-be-accessible"
+  },
+  {
+    "id": "testID-070",
+    "theme": "Common navigation",
+    "title": "Each link text explicit out of context?",
+    "wcagRefs": [
+      "2.4.9"
+    ],
+    "wcagRaw": [
+      "2.4.9 AAA"
+    ],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "The user must be able to understand the destination of the links even taken out of their context.",
+      "check that it is possible to determine the action or the destination of a link, only by from its accessible name",
+      "check that there are no identical labels pointing to different destinations"
+    ],
+    "exceptions": [
+      "Unless the link is ambiguous to any user."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#text-of-links-and-buttons-must-be-accessible"
+  },
+  {
+    "id": "testID-071",
+    "theme": "Common navigation",
+    "title": "Each link wording to open/download a document understandable?",
+    "wcagRefs": [],
+    "wcagRaw": [],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "The user must have the information if a link is used to open or download a document (pdf, word processing, video, audio…)",
+      "Each link allowing to download a file must be accompanied by information relating to its consultation.",
+      "Check that the label of the link contains:",
+      "the name/title of the document",
+      "the type of document: pdf, text, mp3…",
+      "if necessary the language of the document",
+      "the we of the document"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#text-of-links-and-buttons-must-be-accessible"
+  },
+  {
+    "id": "testID-072",
+    "theme": "Common navigation",
+    "title": "Is a user notified when a new window opens ?",
+    "wcagRefs": [],
+    "wcagRaw": [],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "Check that the opening of a new window is mentioned to users, choose between these solutions:",
+      "text of the link including the mention \"new window\"",
+      "presence of a visual clue (title, icon in the title…) and the mention \"new window\" in the accessible name."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#warn-the-user-when-opening-a-new-window"
+  },
+  {
+    "id": "testID-069",
+    "theme": "Common navigation",
+    "title": "Each button label is relevant?",
+    "wcagRefs": [
+      "2.4.6"
+    ],
+    "wcagRaw": [
+      "2.4.6 AA"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "The user must be able to find the button function with the button text. Check that the action carried by the accessible name of each button is relevant."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#text-of-links-and-buttons-must-be-accessibles"
+  },
+  {
+    "id": "testID-029",
+    "theme": "Common navigation",
+    "title": "Is there a mechanism to navigate within the page?",
+    "wcagRefs": [
+      "2.4.1"
+    ],
+    "wcagRaw": [
+      "2.4.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "If one of the mechanisms below is necessary for navigation, but absent from the page, then the test is non-compliant:",
+      "heading tags ( hn )",
+      "bypass blocks or skip links present at the top of the page, which allow the user to go directly to the main content sections",
+      "landmark elements, used to organize the document ( header , main …)",
+      "bypass blocks present within the content"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#provide-skip-links"
+  },
+  {
+    "id": "testID-073",
+    "theme": "Common navigation",
+    "title": "Is the global semantic structure consistent?",
+    "wcagRefs": [],
+    "wcagRaw": [],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "check that each region of the page has relevant semantics through HTML5 structural tags at least header , main , footer (or their equivalent in the form of ARIA roles: role=banner , role=main , role=complementary ).",
+      "check that the main content is included in a main tag",
+      "check that the page content is included in at least one structure tag"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/components-examples/landmarks/#main-content"
+  },
+  {
+    "id": "testID-074",
+    "theme": "Common navigation",
+    "title": "Are skip links present ?",
+    "wcagRefs": [],
+    "wcagRaw": [],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "Check for skip links (at the top of the page) if necessary."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/articles/skip-links-best-practices/"
+  },
+  {
+    "id": "testID-030",
+    "theme": "Common navigation",
+    "title": "Can the content that appears when focusing on or hovering over an interface component (e.g.: tooltip) be controlled by the user?",
+    "wcagRefs": [
+      "1.4.13"
+    ],
+    "wcagRaw": [
+      "1.4.13 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Content on hover or focus:",
+      "must be able to dismiss this additional content without moving the focus nor the mouse pointer",
+      "must be able to hover over it with the mouse (without this additional content disappearing)",
+      "it must remain displayed as long as the user does not trigger its closure (by moving the mouse, the focus, ESCAPE key…) and as long as this content remains valid"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#ensure-the-user-keeps-control-during-interactions"
+  },
+  {
+    "id": "testID-031",
+    "theme": "Common navigation",
+    "title": "Are the time limits user-controllable?",
+    "wcagRefs": [
+      "2.2.1"
+    ],
+    "wcagRaw": [
+      "2.2.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that one of the conditions below is met:",
+      "user is allowed to turn off the time limit",
+      "the user is allowed to increase the time limit up to 10 times the minimum default value",
+      "the user is warned before time expires and given at least 20 seconds to extend the time limit with a simple action"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#ensure-the-user-keeps-control-during-interactions"
+  },
+  {
+    "id": "testID-032",
+    "theme": "Common navigation",
+    "title": "Does the user have control over context changes with keyboard or mouse?",
+    "wcagRefs": [
+      "3.2.1"
+    ],
+    "wcagRaw": [
+      "3.2.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "When using forms or any interactive component, check that there is no context change when taking focus or when hovering the mouse on an element. This is to ensure that this type of interaction has predictable results (classic behavior, expected by the user).",
+      "The criterion is not applicable if, when the focus is taken, the context does not change, for example, the appearance, on focus, of a menu or even the visual modification when hovering over a link."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#ensure-the-user-keeps-control-during-interactions"
+  },
+  {
+    "id": "testID-061",
+    "theme": "Common navigation",
+    "title": "Does the user have control over context changes on a parameter modification?",
+    "wcagRefs": [
+      "3.2.2"
+    ],
+    "wcagRaw": [
+      "3.2.2 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check the absence of context change, without prior warning of the user, when modifying the parameter of any interactive component. Modifying a parameter can be, for example, checking a checkbox, entering content in a text field, selecting an option in a form control, all of this must have predictable results (classic behavior, expected by the user) but the activation of a link or of a button is not a parameter change."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#ensure-the-user-keeps-control-during-interaction"
+  },
+  {
+    "id": "testID-033",
+    "theme": "Common navigation",
+    "title": "Does the website have at least 2 means of navigation?",
+    "wcagRefs": [
+      "2.4.5"
+    ],
+    "wcagRaw": [
+      "2.4.5 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "when there is less than 3 or 4 pages and/or the content is short, this criterion is not applicable.",
+      "Check that at least 2 of the following mechanisms are present on the page, to allow a user to determine their location on the website:",
+      "a main navigation menu",
+      "a table of contents",
+      "a sitemap",
+      "a search feature"
+    ],
+    "exceptions": [
+      "except if the Web Page is the result of, or a step in a process."
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#provide-multiple-access-and-location"
+  },
+  {
+    "id": "testID-075",
+    "theme": "Common navigation",
+    "title": "Is information about the user's location within a page set available ?",
+    "wcagRefs": [
+      "2.4.8"
+    ],
+    "wcagRaw": [
+      "2.4.8 AAA"
+    ],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "Check that the user's current position within a site is materialized visually and programmatically:",
+      "a system is present (breadcrumb trail…)",
+      "a visual indication is present (sufficiently contrasted and not based only on the color) and accompanied by a `aria-current` attribute"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#provide-multiple-access-and-location"
+  },
+  {
+    "id": "testID-034",
+    "theme": "Common navigation",
+    "title": "Are status messages correctly rendered?",
+    "wcagRefs": [
+      "4.1.3"
+    ],
+    "wcagRaw": [
+      "4.1.3 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "For all status messages (results of a search, a notification, dialogue in a chatbot, upload of a file, product registration in a basket, progressive loading of a page (next 20 items)…):",
+      "check that a mechanism based on the ARIA roles ( status , alert , alertdialog …) or on dynamic regions aria-live is implemented",
+      "Check that they are rendered in a relevant way to the screen reader"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#allow-to-know-the-result-of-a-user-interaction-with-status-messages"
+  },
+  {
+    "id": "testID-035",
+    "theme": "Common navigation",
+    "title": "If content on the page is moving, scrolling, blinking or updating, lasting more than 5 seconds and starting automatically, does the user have the option to stop, pause, hide or modify its update frequency of this content?",
+    "wcagRefs": [
+      "2.2.2"
+    ],
+    "wcagRaw": [
+      "2.2.2 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "If content from part of the page, starting automatically and lasting more than 5 seconds, is moving, scrolling, blinking, there is a way to stop it, pause it or hide it. For content on a part of the page that updates or is automatically refreshed, there is a way to stop it, pause it, hide it or play on its update frequency .",
+      "Not applicable, if no movement, no scrolling, no blinking and no automatic update or refresh that lasts more than 5 seconds or starts automatically"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#allowing-animations-control"
+  },
+  {
+    "id": "testID-036",
+    "theme": "Common navigation",
+    "title": "There should be no blinking or flashing at speeds of 3 per second or more in an area equal to or greater than 21 824 px² .",
+    "wcagRefs": [
+      "2.3.1"
+    ],
+    "wcagRaw": [
+      "2.3.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Compliant, if the flashes flash less than 3 times per second or on an area of less than 21 824 px²"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#allowing-animations-control"
+  },
+  {
+    "id": "testID-037",
+    "theme": "Keyboard navigation",
+    "title": "Is all functionality of the page content operable through a keyboard interface?",
+    "wcagRefs": [
+      "2.1.1"
+    ],
+    "wcagRaw": [
+      "2.1.1 A"
+    ],
+    "priority": "P0",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the functionalities available by using the mouse can also be accessed using only the keyboard",
+      "Check that the content displayed on hover (e.g.: popin, tooltip) is also displayed when focus is received",
+      "Criteria is not applicable for tooltips generated by the user agent (for example, that of the title attribute)"
+    ],
+    "exceptions": [
+      "Criteria is not applicable:",
+      "for user-agent generated tooltips (e.g.: title attribute)",
+      "for the case where the underlying function requires the user to execute a path and not just the two endpoints"
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/keyboard-navigation/#allow-the-use-of-the-main-features-of-the-application-with-the-keyboard"
+  },
+  {
+    "id": "testID-038",
+    "theme": "Keyboard navigation",
+    "title": "The page does not contain keyboard traps?",
+    "wcagRefs": [
+      "2.1.2"
+    ],
+    "wcagRaw": [
+      "2.1.2 A"
+    ],
+    "priority": "P0",
+    "goodPractice": false,
+    "verifierSteps": [],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/keyboard-navigation/#the-focus-order-must-be-sequential-and-logical-without-keyboard-trap"
+  },
+  {
+    "id": "testID-039",
+    "theme": "Keyboard navigation",
+    "title": "If a keyboard shortcut using a single key is available, does it meet one of the conditions below?",
+    "wcagRefs": [
+      "2.1.4"
+    ],
+    "wcagRaw": [
+      "2.1.4 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "the shortcut can be disabled by the user",
+      "the shortcut is only active when the interface component has focus",
+      "A mechanism is available to remap the shortcut to include one or more non-printable keyboard keys ( Ctrl , Alt …)"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/common-navigation/#ensure-the-user-keeps-control-during-interactions"
+  },
+  {
+    "id": "testID-040",
+    "theme": "Keyboard navigation",
+    "title": "Is the order in which focusable components receive focus logical and consistent?",
+    "wcagRefs": [
+      "2.4.3"
+    ],
+    "wcagRaw": [
+      "2.4.3 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the focus order of the elements (buttons, links, form fields) is consistent and logical (usually equivalent to the visual order)."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/keyboard-navigation/#the-focus-order-must-be-sequential-and-logical-without-keyboard-trap"
+  },
+  {
+    "id": "testID-041",
+    "theme": "Keyboard navigation",
+    "title": "When focus is received, is there a visible focus indicator?",
+    "wcagRefs": [
+      "2.4.7"
+    ],
+    "wcagRaw": [
+      "2.4.7 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the default browser style is preserved or that a custom focus is applied."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/keyboard-navigation/#make-the-focus-visible-at-all-times"
+  },
+  {
+    "id": "testID-042",
+    "theme": "Layout",
+    "title": "Does the text remain readable when the character size is increased up to 200%?",
+    "wcagRefs": [
+      "1.4.4"
+    ],
+    "wcagRaw": [
+      "1.4.4 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that there is no loss of information (no unusable, truncated or hidden content or functionality) following the enlargement of the text size to 200%.",
+      "Note: text zoom must be allowed on mobile. There must not be a \"<meta name= 'viewport'>\" tag with:",
+      "the parameter user-scalable='no'",
+      "or, the parameter maximum-scale less than 2"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#use-relative-size-to-allow-changing-text-size-and-responsive-design"
+  },
+  {
+    "id": "testID-043",
+    "theme": "Layout",
+    "title": "Is the horizontal scroll bar always absent for a browser window that has been reduced to a width of 320px?",
+    "wcagRefs": [
+      "1.4.10"
+    ],
+    "wcagRaw": [
+      "1.4.10 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that a horizontal scroll bar does not appear."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#use-relative-size-to-allow-changing-text-size-and-responsive-design"
+  },
+  {
+    "id": "testID-044",
+    "theme": "Layout",
+    "title": "Can the user override text spacing properties without loss of content or functionality?",
+    "wcagRefs": [
+      "1.4.12"
+    ],
+    "wcagRaw": [
+      "1.4.12 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "line height must be adjustable to at least 1.5 times the font size",
+      "spacing following paragraphs must be adjustable to at least 2 times the font size",
+      "letter spacing must be adjustable to at least 0.12 times the font size",
+      "word spacing must be adjustable to at least 0.16 times the font size",
+      "absence of truncated or superimposed text"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#allow-text-spacing"
+  },
+  {
+    "id": "testID-045",
+    "theme": "Layout",
+    "title": "Do elements that are repeated on other Web pages of the website (navigation mechanisms, components, groupings) occur in the same relative order?",
+    "wcagRefs": [
+      "3.2.3"
+    ],
+    "wcagRaw": [
+      "3.2.3 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the navigation mechanisms are always located in the same position on each Web page of the website (on the screen and in the code)."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#identify-and-maintain-consistency-of-groupings-and-different-regions-of-the-page"
+  },
+  {
+    "id": "testID-046",
+    "theme": "Layout",
+    "title": "Are the labels of the interactive components consistent with respect to the other Web pages of the website?",
+    "wcagRefs": [
+      "3.2.4"
+    ],
+    "wcagRaw": [
+      "3.2.4 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that components that have the same function have identical names (identical accessible name, or at least a common dynamic verb) from one page to another and within the same page if a component is repeated."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#identify-and-maintain-consistency-of-groupings-and-different-regions-of-the-page"
+  },
+  {
+    "id": "testID-058",
+    "theme": "Layout",
+    "title": "Is the content still understandable after disabling CSS?",
+    "wcagRefs": [
+      "1.3.2"
+    ],
+    "wcagRaw": [
+      "1.3.2 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "If a specific reading order is required to understand a content on the page",
+      "when CSS is disabled, check that this content read linearly remains understandable.",
+      "Example: a content implemented with multiple columns in CSS must be rendered in the correct order without CSS.",
+      "If no content requires a specific reading order, then the criterion is not applicable."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#decoupling-content-from-interaction-and-presentation"
+  },
+  {
+    "id": "testID-060",
+    "theme": "Layout",
+    "title": "Is the informative content is still present after disabling CSS?",
+    "wcagRefs": [
+      "1.3.1"
+    ],
+    "wcagRaw": [
+      "1.3.1 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that no information is lost"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#decoupling-content-from-interaction-and-presentation"
+  },
+  {
+    "id": "testID-059",
+    "theme": "Layout",
+    "title": "Are changes in the reading order indicated?",
+    "wcagRefs": [
+      "1.3.2"
+    ],
+    "wcagRaw": [
+      "1.3.2 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the dir='rtl' or dir='ltr' attributes are applied when necessary."
+    ],
+    "exceptions": [],
+    "moreInfo": ""
+  },
+  {
+    "id": "testID-076",
+    "theme": "Layout",
+    "title": "Are the click zones of sufficient size ?",
+    "wcagRefs": [
+      "2.5.5"
+    ],
+    "wcagRaw": [
+      "2.5.5 AAA"
+    ],
+    "priority": "P2",
+    "goodPractice": true,
+    "verifierSteps": [
+      "The user must be able to click easily on an interactive element.",
+      "Check that the click area of these elements exceeds 44px by 44px"
+    ],
+    "exceptions": [
+      "If several click zones perform the same action, only one of these zones must respect the size necessary to validate the criterion.",
+      "elements managed by the agent users used as is",
+      "The link is in the middle of a sentence or paragraph (help icon in a sentence, anchor links, footnote…)",
+      "The reduced size is necessary to convey the information"
+    ],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/layout/#define-sensitive-areas-of-sufficient-size"
+  },
+  {
+    "id": "testID-047",
+    "theme": "Touch and interactions",
+    "title": "Do multipoint or path-based gestures have an alternative that can be operated with a single pointer without a path-based gesture?",
+    "wcagRefs": [
+      "2.5.1"
+    ],
+    "wcagRaw": [
+      "2.5.1 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that for any multipoint gesture (requiring several fingers) and / or requiring path-based gestures, an alternative is available that requires only a single pointer (a single finger) and without a path-based gesture."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/touch-and-interactions/#offer-an-alternative-to-complex-gestures"
+  },
+  {
+    "id": "testID-048",
+    "theme": "Touch and interactions",
+    "title": "Can click (or touch) errors be cancelled?",
+    "wcagRefs": [
+      "2.5.2"
+    ],
+    "wcagRaw": [
+      "2.5.2 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "It must be possible to cancel actions triggered by a single pointer input that operates with one point of contact with the screen (e.g.: single taps and clicks, double-taps and clicks):",
+      "Check that no action is triggered on the down-event (as soon as you touch or press an element) and that it is possible to abort the action by lifting the pointer outside that element.",
+      "if an action is triggered when an element is pressed, check that it is cancelled as soon as the pointer is released.",
+      "For complex actions (e.g.: drag and drop), check that the user can cancel the action before completing the process through, for example, a confirmation dialog."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/touch-and-interactions/#allow-to-cancel-the-triggering-of-gestural-interactions"
+  },
+  {
+    "id": "testID-049",
+    "theme": "Touch and interactions",
+    "title": "Is there an alternative for actions triggered by device motion or user motion?",
+    "wcagRefs": [
+      "2.5.4"
+    ],
+    "wcagRaw": [
+      "2.5.4 A"
+    ],
+    "priority": "P1",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that these actions can also be operated by user interface components (e.g.: button)",
+      "Check that it is possible to disable the motion detection"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/touch-and-interactions/#offer-an-alternative-to-complex-gestures"
+  },
+  {
+    "id": "testID-050",
+    "theme": "Touch and interactions",
+    "title": "Is the content displayed regardless of the screen orientation (portrait or landscape)?",
+    "wcagRefs": [
+      "1.3.4"
+    ],
+    "wcagRaw": [
+      "1.3.4 AA"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that the content and functionalities are available in both orientations (no loss of information, no truncated elements)."
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/touch-and-interactions/#give-access-to-the-content-regardless-of-the-orientation-of-the-screen"
+  },
+  {
+    "id": "testID-052",
+    "theme": "Multimedia",
+    "title": "For pre-recorded audio-only media: is an equivalent text transcript provided?",
+    "wcagRefs": [
+      "1.2.1"
+    ],
+    "wcagRaw": [
+      "1.2.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that a complete transcript (text containing all the auditory information) is provided as plain text or HTML.",
+      "This text transcript should be:",
+      "present in the page",
+      "or available via a link immediately next to the link to the audio clip"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-053",
+    "theme": "Multimedia",
+    "title": "Pre-recorded video-only media without audio: is a text transcript or an audio track that presents equivalent information provided?",
+    "wcagRefs": [
+      "1.2.1"
+    ],
+    "wcagRaw": [
+      "1.2.1 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that a complete transcript (text that provides an equivalent to what is presented visually) is provided as plain text or HTML.",
+      "This text transcript should be:",
+      "present in the page",
+      "or available via a link immediately next to the link to the video clip",
+      "or check for the presence of an audio track providing the information presented visually"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-055",
+    "theme": "Multimedia",
+    "title": "Pre-recorded video (with or without audio): is a text transcript or an audio description provided?",
+    "wcagRefs": [
+      "1.2.3"
+    ],
+    "wcagRaw": [
+      "1.2.3 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that a complete transcript (all of the information - both visual and auditory - in text form) is provided as plain text or HTML.",
+      "This text transcript should be: present in the page",
+      "or available via a link immediately next to the link to the video clip",
+      "Or for all video content, check that an audio description is provided: Check that the audio description is synchronized correctly",
+      "Check that the audio description does not conflict with the audio track of the video (no loss of information)",
+      "Check that the audio description is appropriate"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-057",
+    "theme": "Multimedia",
+    "title": "Pre-recorded video (with or without audio): is an audio description provided?",
+    "wcagRefs": [
+      "1.2.5"
+    ],
+    "wcagRaw": [
+      "1.2.5 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that an audio description is provided for all video content",
+      "Check that the audio description is synchronized correctly",
+      "Check that the audio description does not conflict with the audio track of the video (no loss of information)",
+      "Check that the audio description is appropriate"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-054",
+    "theme": "Multimedia",
+    "title": "Pre-recorded video with audio: are captions provided for all the content?",
+    "wcagRefs": [
+      "1.2.2"
+    ],
+    "wcagRaw": [
+      "1.2.2 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that captions are available for all video with audio content",
+      "Check that the captions are relevant (providing all of the information needed to understand the content, such as the identity of the speakers)",
+      "Check that the captions are not covering important information in the video"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-056",
+    "theme": "Multimedia",
+    "title": "Live video content with audio: are captions provided for all the content?",
+    "wcagRefs": [
+      "1.2.4"
+    ],
+    "wcagRaw": [
+      "1.2.4 AA"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check that captions are available",
+      "Check that the captions are relevant (providing all of the information needed to understand the content, such as the identity of the speakers)"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-063",
+    "theme": "Multimedia",
+    "title": "If any audio plays automatically for more than 3 seconds, does the user have a mechanism to control it?",
+    "wcagRefs": [
+      "1.4.2"
+    ],
+    "wcagRaw": [
+      "1.4.2 A"
+    ],
+    "priority": "P3",
+    "goodPractice": false,
+    "verifierSteps": [
+      "possible to pause or stop the sound",
+      "possible to control audio volume independently from the overall system volume level"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/non-textual-content/#provide-accessible-audio-or-video-tracks"
+  },
+  {
+    "id": "testID-066",
+    "theme": "Assistive technology",
+    "title": "Are all user interface components (native or custom controls) compatible with assistive technologies?",
+    "wcagRefs": [
+      "4.1.2"
+    ],
+    "wcagRaw": [
+      "4.1.2 A"
+    ],
+    "priority": "P2",
+    "goodPractice": false,
+    "verifierSteps": [
+      "Check all standard components (e.g.: form elements) as well as those components developed using JavaScript (e.g.: drop-down menu):",
+      "each custom component uses an appropriate ARIA role (refer to the component's design pattern in order to validate this)",
+      "for components for which the user can change the value or state, these properties can also be defined via assistive technologies (e.g.: check or uncheck a checkbox)",
+      "every time the state changes, the user is notified via their assistive technology (example of this test passed: screen reader notification: 'checked' or 'unchecked')"
+    ],
+    "exceptions": [],
+    "moreInfo": "https://a11y-guidelines.orange.com/en/web/develop/assistive-technology/#make-sure-the-main-features-can-be-used-with-screen-readers"
+  }
+]
